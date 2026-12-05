@@ -6,11 +6,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@workspace/ui/components/coss-button";
 import { Check, Copy } from "lucide-react";
 import posthog from "posthog-js";
+import { hand, useFeatured } from "@/components/landing/featured-context";
+import { cn } from "@/lib/utils";
 
-const components = ["magnetic-dock", "text-morph", "hover-transition"];
+const round = "rounded-[10px] before:rounded-[9px]";
 
-export function HeroButtons() {
-  const [index, setIndex] = useState(0);
+export function HeroButtons({ className }: { className?: string }) {
+  const { active: index, setActive, stageHeld } = useFeatured();
+  const slug = hand[index]!.component.slug;
   const [held, setHeld] = useState(false);
   const [browseHovered, setBrowseHovered] = useState(false);
   const [browseFocused, setBrowseFocused] = useState(false);
@@ -29,10 +32,10 @@ export function HeroButtons() {
     return () => { observer.disconnect(); query.removeEventListener("change", update); document.removeEventListener("visibilitychange", update); };
   }, []);
   useEffect(() => {
-    if (!canAnimate || held || status !== "idle") return;
-    const timer = setInterval(() => setIndex(value => (value + 1) % components.length), 4500);
-    return () => clearInterval(timer);
-  }, [canAnimate, held, status]);
+    if (!canAnimate || held || stageHeld || status !== "idle") return;
+    const timer = setTimeout(() => setActive((index + 1) % hand.length), 4500);
+    return () => clearTimeout(timer);
+  }, [canAnimate, held, stageHeld, status, index, setActive]);
   useEffect(() => {
     if (status === "idle") return;
     const timer = setTimeout(() => setStatus("idle"), 2000);
@@ -40,13 +43,13 @@ export function HeroButtons() {
   }, [status]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`npx shadcn@latest add @componentry/${components[index]}`);
+      await navigator.clipboard.writeText(`npx shadcn@latest add @componentry/${slug}`);
       setStatus("copied");
       posthog.capture("component_install_command_copied");
     } catch { setStatus("error"); }
   };
   return (
-    <div ref={root} className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 sm:justify-center">
+    <div ref={root} className={cn("flex w-full min-w-0 flex-wrap items-center justify-start gap-2.5", className)}>
       <Button
         render={<Link href="/docs/components" />}
         onClick={() => posthog.capture("components_browse_started")}
@@ -56,7 +59,7 @@ export function HeroButtons() {
         onPointerLeave={() => setBrowseHovered(false)}
         onFocus={() => setBrowseFocused(true)}
         onBlur={() => setBrowseFocused(false)}
-        className="h-10 gap-1.5 rounded-[10px] px-4 text-sm before:rounded-[9px] sm:h-10"
+        className={cn("h-10 gap-1.5 px-[18px] text-sm sm:h-10", round)}
       >
         Browse components
         <motion.svg
@@ -92,20 +95,20 @@ export function HeroButtons() {
         onMouseLeave={() => setHeld(false)}
         onFocus={() => setHeld(true)}
         onBlur={() => setHeld(false)}
-        aria-label={`Copy install command for ${components[index]}`}
-        className="hidden h-10 max-w-full gap-3 sm:inline-flex rounded-[10px] border-0 bg-zinc-100 text-zinc-900 shadow-none before:hidden hover:bg-zinc-200 dark:bg-[#1a1a1a] dark:text-zinc-300 dark:hover:bg-[#1f1f1f] px-3 font-mono text-sm font-medium sm:h-10 sm:text-sm"
+        aria-label={`Copy install command for ${slug}`}
+        className={cn("hidden h-10 max-w-full gap-3 sm:inline-flex border-0 bg-zinc-100 text-zinc-900 shadow-none before:hidden hover:bg-zinc-200 dark:bg-[#1a1a1a] dark:text-zinc-300 dark:hover:bg-[#1f1f1f] px-[18px] font-mono text-[13px] font-medium sm:h-10", round)}
       >
         <span aria-hidden="true" className="inline-flex min-w-0 items-center overflow-x-auto whitespace-pre">
-          <span className="shrink-0">npx shadcn<span className="hidden sm:inline">@latest</span> add @componentry/</span>
+          <span className="shrink-0">npx shadcn add @componentry/</span>
           <motion.span
             className="relative inline-grid shrink-0 overflow-hidden text-left"
             initial={false}
-            animate={{ width: `${components[index]!.length}ch` }}
+            animate={{ width: `${slug.length}ch` }}
             transition={{ duration: canAnimate ? 0.25 : 0, ease: [0.2, 0, 0, 1] }}
           >
             <AnimatePresence initial={false} mode="popLayout">
               <motion.span key={index} initial={{ opacity: 0, y: canAnimate ? 6 : 0 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: canAnimate ? -6 : 0 }} transition={{ duration: canAnimate ? 0.2 : 0 }}>
-                {components[index]}
+                {slug}
               </motion.span>
             </AnimatePresence>
           </motion.span>
