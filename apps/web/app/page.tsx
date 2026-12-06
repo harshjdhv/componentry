@@ -6,8 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { LandingGutter } from "@/components/landing/landing-frame";
 import { Features } from "@/components/landing/features";
 import { Testimonials } from "@/components/landing/testimonials";
-import { CustomWorkCta } from "@/components/landing/custom-work-cta";
-import { Footer } from "@/components/footer";
+import { Cta } from "@/components/landing/cta";
 import { FeaturedProvider } from "@/components/landing/featured-context";
 import { HeroButtons } from "@/components/landing/hero-buttons";
 import { Preview } from "@/components/landing/preview-video";
@@ -118,10 +117,9 @@ export default function Home() {
       <LandingGutter>
         <Features />
         <Testimonials />
-        <CustomWorkCta />
+        <Cta />
       </LandingGutter>
 
-      <Footer />
     </div>
   );
 }

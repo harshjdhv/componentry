@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { ArrowUpRight, Check, Plus } from "lucide-react"
 
-import { Footer } from "@/components/footer"
 import {
   LandingContent,
   LandingGutter,
@@ -358,7 +357,6 @@ export default function SponsorsPage() {
         </LandingGutter>
       </main>
 
-      <Footer />
     </div>
   )
 }
