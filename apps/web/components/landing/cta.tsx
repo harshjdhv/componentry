@@ -7,6 +7,7 @@ import { getGithubStars } from "@/lib/github-stars"
 import { siteConfig } from "@/lib/site"
 import { previewMedia, type PreviewMedia } from "@/components/landing/preview-media"
 import { Preview } from "@/components/landing/preview-video"
+import { CtaBackdrop } from "@/components/landing/cta-backdrop"
 import { cn } from "@/lib/utils"
 
 /*
@@ -82,23 +83,15 @@ function Card({ item, rotate, z, wide }: { item: Item } & (typeof FAN)[number]) 
 
 export async function Cta() {
   const stars = await getGithubStars()
-  const count = Object.keys(components).length
 
   return (
     <section aria-labelledby="cta-heading" className="pb-24">
-      <div className="relative isolate h-[560px] overflow-clip rounded-[28px] bg-[#f5f5f3] px-6 pt-16 text-center sm:h-[600px] sm:pt-20 dark:bg-card">
-        {/* Faint dot grid that fades toward the cards, so the panel has texture without noise. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(rgb(19_19_22/0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)] dark:bg-[radial-gradient(rgb(255_255_255/0.07)_1px,transparent_1px)]"
-        />
+      <div className="relative isolate h-[464px] overflow-clip rounded-[28px] bg-[#f5f5f3] px-6 pt-14 text-center sm:h-[500px] sm:pt-16 dark:bg-card">
+        <CtaBackdrop />
 
-        <p className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-          {count} components · MIT · free
-        </p>
         <h2
           id="cta-heading"
-          className="mx-auto mt-4 max-w-[13em] text-balance text-[34px] font-medium leading-[1.02] tracking-[-0.05em] text-neutral-950 sm:text-[54px] dark:text-neutral-50"
+          className="mx-auto max-w-[13em] text-balance text-[34px] font-medium leading-[1.02] tracking-[-0.05em] text-neutral-950 sm:text-[54px] dark:text-neutral-50"
         >
           Your next interface is already in the deck.
         </h2>
