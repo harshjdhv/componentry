@@ -33,6 +33,14 @@ export const featuredComponentSlugs = [
 ] as const;
 
 export const components: Record<string, ComponentMetadata> = {
+  "3d-reflection-carousel": {
+    title: "3D Reflection Carousel",
+    description:
+      "A theme-aware curved gallery of editorial image panels floating over a living water reflection. Drag, wheel, or arrow through the ring while a glass lens refracts the panel under the cursor.",
+    category: "Components",
+    slug: "3d-reflection-carousel",
+    addedAt: "2026-12-08",
+  },
   "heatmap-logo": {
     title: "Heatmap Logo",
     description:
