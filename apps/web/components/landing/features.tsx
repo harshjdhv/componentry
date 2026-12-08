@@ -27,7 +27,7 @@ const preview =
   "relative isolate flex min-h-[300px] flex-1 items-center justify-center overflow-hidden rounded-[10px] bg-[radial-gradient(130%_100%_at_50%_0%,#ffffff,#eceef1)] p-6 sm:p-8 dark:bg-[radial-gradient(130%_100%_at_50%_0%,#262626,#121212)]"
 
 const inset =
-  "rounded-xl bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_4px_12px_-6px_rgb(0_0_0/0.08)] dark:bg-[#171717] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.07)]"
+  "rounded-xl bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_4px_12px_-6px_rgb(0_0_0/0.08)] dark:bg-[#1c1c1c] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.07)]"
 
 const ink = "text-neutral-950 dark:text-neutral-100"
 const mute = "text-neutral-400 dark:text-neutral-500"
@@ -247,7 +247,7 @@ function ChatPreview() {
   return (
     <div
       ref={ref}
-      className="absolute top-7 -right-10 -bottom-6 left-8 flex flex-col overflow-hidden rounded-tl-2xl bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_12px_32px_-12px_rgb(0_0_0/0.12)] dark:bg-[#171717] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.07)] sm:left-10"
+      className="absolute top-7 -right-10 -bottom-6 left-8 flex flex-col overflow-hidden rounded-tl-2xl bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_12px_32px_-12px_rgb(0_0_0/0.12)] dark:bg-[#1c1c1c] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.07)] sm:left-10"
     >
       {/* Thread, anchored to the composer; older turns fade out the top. */}
       <div className="flex min-h-0 flex-1 flex-col justify-end overflow-hidden pt-5 pr-[60px] pl-5 [mask-image:linear-gradient(to_bottom,transparent,black_40px)]">

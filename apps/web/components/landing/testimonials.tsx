@@ -138,7 +138,7 @@ function Card({ item }: { item: Testimonial }) {
       className={cn(
         "mb-4 break-inside-avoid rounded-[22px] bg-white p-5",
         "shadow-[0_0_0_1px_rgb(10_10_10/0.04),0_1px_2px_rgb(10_10_10/0.04),0_12px_32px_-16px_rgb(10_10_10/0.12)]",
-        "dark:bg-[#151515] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_12px_32px_-16px_rgb(0_0_0/0.6)]",
+        "dark:bg-[#141414] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_12px_32px_-16px_rgb(0_0_0/0.6)]",
       )}
     >
       <figcaption className="flex items-center gap-3">

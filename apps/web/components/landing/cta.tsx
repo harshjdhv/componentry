@@ -53,7 +53,7 @@ function Card({ item, rotate, z, wide }: { item: Item } & (typeof FAN)[number]) 
       style={{ rotate: `${rotate}deg`, zIndex: z }}
       className={cn(
         "group/card absolute bottom-[-40px] left-1/2 -ml-[140px] block w-[280px] origin-[50%_300%] rounded-[20px] bg-white p-2 outline-none sm:-ml-[160px] sm:w-[320px]",
-        "shadow-[0_1px_2px_rgb(19_19_22/0.04),0_24px_48px_-24px_rgb(19_19_22/0.22)] dark:bg-[#171717] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_24px_48px_-24px_rgb(0_0_0/0.7)]",
+        "shadow-[0_1px_2px_rgb(19_19_22/0.04),0_24px_48px_-24px_rgb(19_19_22/0.22)] dark:bg-[#1c1c1c] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_24px_48px_-24px_rgb(0_0_0/0.7)]",
         "transition-[translate] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:!z-10 hover:-translate-y-5 focus-visible:!z-10 focus-visible:-translate-y-5 focus-visible:ring-2 focus-visible:ring-neutral-950/20 dark:focus-visible:ring-white/30 motion-reduce:transition-none",
         wide && "hidden md:block"
       )}
@@ -86,7 +86,7 @@ export async function Cta() {
 
   return (
     <section aria-labelledby="cta-heading" className="pb-24">
-      <div className="relative isolate h-[464px] overflow-clip rounded-[28px] bg-[#f5f5f3] px-6 pt-14 text-center sm:h-[500px] sm:pt-16 dark:bg-card">
+      <div className="relative isolate h-[464px] overflow-clip rounded-[28px] bg-[#f5f5f3] px-6 pt-14 text-center sm:h-[500px] sm:pt-16 dark:bg-[#141414]">
         <CtaBackdrop />
 
         <h2

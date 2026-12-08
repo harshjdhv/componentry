@@ -3,6 +3,7 @@ import { Pixelify_Sans } from "next/font/google";
 import { components, type ComponentMetadata } from "@/registry";
 import { previewMedia, type PreviewMedia } from "@/components/landing/preview-media";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { LandingGutter } from "@/components/landing/landing-frame";
 import { Features } from "@/components/landing/features";
 import { Testimonials } from "@/components/landing/testimonials";
@@ -56,7 +57,7 @@ export default function Home() {
   return (
     <div
       data-route-home
-      className="relative min-h-screen w-full overflow-x-hidden text-foreground selection:bg-zinc-200 dark:selection:bg-zinc-800"
+      className="relative min-h-screen w-full overflow-x-hidden bg-docs-surface text-foreground selection:bg-zinc-200 dark:selection:bg-zinc-800"
     >
       <SiteHeader />
 
@@ -120,6 +121,7 @@ export default function Home() {
         <Cta />
       </LandingGutter>
 
+      <SiteFooter />
     </div>
   );
 }

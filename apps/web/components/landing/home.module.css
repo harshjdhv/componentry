@@ -42,15 +42,16 @@
 :global(.dark) .root {
   color-scheme: dark;
   /* greys come from the site theme, so this page matches /docs */
-  --wash: var(--card);
-  --wash-2: var(--card);
-  --wash-3: color-mix(in oklab, var(--card), white 5%);
+  /* page is #0a0a0a; panels sit one step up at #141414 */
+  --wash: #141414;
+  --wash-2: #141414;
+  --wash-3: color-mix(in oklab, #141414, white 5%);
   --ink: #f2f2f3;
   --ink-hover: #d9d9dc;
   --on-ink: #0c0c0d;
   --ink-2: #b4b4bc;
   --text: #a1a1aa;
-  --surface: var(--docs-surface);
+  --surface: #141414;
   --focus: color-mix(in oklab, var(--ink) 14%, transparent);
   --c-sky: rgba(97, 218, 251, 0.14);
   --c-lilac: rgba(141, 92, 240, 0.2);
@@ -58,7 +59,7 @@
   --l-tailwind: #38bdf8;
   --l-motion: #fff312;
   --t-lemon: #2a2410;
-  --c-grey: color-mix(in oklab, var(--card), white 6%);
+  --c-grey: color-mix(in oklab, #141414, white 6%);
   --badge-fg: #f8d75a;
   --l-react: #61dafb;
   --lift: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -24px rgba(0, 0, 0, 0.6);
