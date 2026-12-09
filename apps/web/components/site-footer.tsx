@@ -39,6 +39,11 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
 const link =
   "rounded-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950/30 dark:focus-visible:outline-white/30"
 
+const socialLink = cn(
+  link,
+  "flex size-8 items-center justify-center rounded-md transition-[color,background-color] hover:bg-neutral-100 hover:text-neutral-950 dark:hover:bg-neutral-800 dark:hover:text-neutral-50",
+)
+
 function GitHubIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
@@ -82,13 +87,13 @@ export function SiteFooter() {
           <p className="max-w-[300px] text-pretty text-[15px] leading-6 text-neutral-500 dark:text-neutral-400">
             The component library for polished interfaces. Open source, and yours to own.
           </p>
-          <div className="flex items-center gap-4 text-neutral-500 dark:text-neutral-400">
+          <div className="-ml-2 flex items-center gap-1 text-neutral-500 dark:text-neutral-400">
             <a
               href={siteConfig.author.twitter}
               target="_blank"
               rel="noreferrer"
               aria-label="X"
-              className={cn(link, "hover:text-neutral-950 dark:hover:text-neutral-50")}
+              className={socialLink}
             >
               <XIcon className="size-4" />
             </a>
@@ -97,7 +102,7 @@ export function SiteFooter() {
               target="_blank"
               rel="noreferrer"
               aria-label="GitHub"
-              className={cn(link, "hover:text-neutral-950 dark:hover:text-neutral-50")}
+              className={socialLink}
             >
               <GitHubIcon className="size-[18px]" />
             </a>
