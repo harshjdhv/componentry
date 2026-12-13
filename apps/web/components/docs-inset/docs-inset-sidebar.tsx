@@ -1,14 +1,118 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useReducedMotion } from "framer-motion"
+import {
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from "framer-motion"
 
 import { cn } from "@/lib/utils"
 import { docsConfig } from "@/config/docs"
 import { components, isNewComponent } from "@/registry"
+import { previewMedia, type PreviewMedia } from "@/components/landing/preview-media"
 
+const CARD_WIDTH = 224
+const CARD_HEIGHT = 128
+const CURSOR_OFFSET = 14
+const EDGE = 16
+
+/** Card position near the pointer, kept inside the viewport. */
+function cardPosition(clientX: number, clientY: number) {
+  const maxX = Math.max(EDGE, window.innerWidth - CARD_WIDTH - EDGE)
+  const maxY = Math.max(EDGE, window.innerHeight - CARD_HEIGHT - EDGE)
+  return {
+    x: Math.max(EDGE, Math.min(clientX + CURSOR_OFFSET, maxX)),
+    y: Math.max(EDGE, Math.min(clientY + CURSOR_OFFSET, maxY)),
+  }
+}
+
+/**
+ * One card, mounted once and reused for every row: switching rows swaps the
+ * media inside it rather than rebuilding it, so it never pops or replays its
+ * entrance. Position follows the pointer 1:1; only opacity (and a hint of
+ * scale) springs. Portaled to <body> so the nav's mask-image and the aside's
+ * z-index can't clip it or tuck it under the page.
+ */
+function HoverPreviewCard({
+  media,
+  x,
+  y,
+  opacity,
+  reduceMotion,
+}: {
+  media: PreviewMedia
+  x: MotionValue<number>
+  y: MotionValue<number>
+  opacity: MotionValue<number>
+  reduceMotion: boolean
+}) {
+  const scale = useTransform(opacity, [0, 1], [0.97, 1])
+  const videoRef = React.useRef<HTMLVideoElement | null>(null)
+  const videoSrc = reduceMotion ? null : (media.webm ?? media.mp4)
+  // The poster underneath covers the swap; the video fades in once it plays,
+  // so changing rows never shows an empty or black frame.
+  const [playingSrc, setPlayingSrc] = React.useState<string | null>(null)
+
+  // Don't keep looping a clip nobody can see.
+  useMotionValueEvent(opacity, "change", (value) => {
+    const video = videoRef.current
+    if (!video) return
+    if (value < 0.02) video.pause()
+    else if (video.paused) video.play().catch(() => {})
+  })
+
+  return createPortal(
+    <motion.div
+      aria-hidden
+      style={{ x, y, opacity, scale, width: CARD_WIDTH, height: CARD_HEIGHT }}
+      className="pointer-events-none fixed top-0 left-0 z-[70] origin-top-left overflow-hidden rounded-xl border border-zinc-200/70 bg-zinc-100 shadow-2xl dark:border-zinc-800/70 dark:bg-zinc-800"
+    >
+      <img src={media.poster} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      {videoSrc && (
+        <video
+          key={videoSrc}
+          ref={videoRef}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          onPlaying={() => setPlayingSrc(videoSrc)}
+          className={cn(
+            "absolute inset-0 h-full w-full object-cover transition-opacity duration-150",
+            playingSrc === videoSrc ? "opacity-100" : "opacity-0"
+          )}
+        >
+          {media.webm && <source src={media.webm} type="video/webm" />}
+          {media.mp4 && <source src={media.mp4} type="video/mp4" />}
+        </video>
+      )}
+    </motion.div>,
+    document.body
+  )
+}
+
+/** Posters for every row, fetched once the pointer first enters the list. */
+let postersWarmed = false
+function warmPosters() {
+  if (postersWarmed) return
+  postersWarmed = true
+  for (const group of docsConfig.nav) {
+    for (const item of group.items) {
+      const comp = components[item.href.split("/").pop() ?? ""]
+      const media = comp ? previewMedia(comp) : null
+      if (media) new Image().src = media.poster
+    }
+  }
+}
 
 /** Persistent component list for the inset docs shell. */
 export function DocsInsetSidebar({ className }: { className?: string }) {
@@ -28,7 +132,40 @@ export function DocsInsetSidebar({ className }: { className?: string }) {
     const y = event.currentTarget.offsetTop
     setHover((prev) => ({ y, visible: true, slide: Boolean(prev?.visible) }))
   }
-  const onListLeave = () => setHover((prev) => (prev ? { ...prev, visible: false } : prev))
+  const onListLeave = () => {
+    setHover((prev) => (prev ? { ...prev, visible: false } : prev))
+    hidePreview()
+  }
+
+  // Hover video preview, modelled on reverseui.com's sidebar: the card tracks
+  // the pointer across the whole list (not per row), and only its opacity
+  // springs, so moving row to row is one continuous motion.
+  const previewX = useMotionValue(0)
+  const previewY = useMotionValue(0)
+  const previewOpacity = useSpring(0, { stiffness: 250, damping: 30 })
+  // Last media shown. Kept after leaving so the card can fade out with it.
+  const [preview, setPreview] = React.useState<PreviewMedia | null>(null)
+  const setPreviewVisible = (visible: boolean) => {
+    if (reduceMotion) previewOpacity.jump(visible ? 1 : 0)
+    else previewOpacity.set(visible ? 1 : 0)
+  }
+  const trackPreview = (event: React.PointerEvent) => {
+    if (event.pointerType !== "mouse") return
+    const pos = cardPosition(event.clientX, event.clientY)
+    previewX.set(pos.x)
+    previewY.set(pos.y)
+  }
+  const showPreview = (href: string, event: React.PointerEvent<HTMLAnchorElement>) => {
+    if (event.pointerType !== "mouse") return
+    const comp = components[href.split("/").pop() ?? ""]
+    const media = comp ? previewMedia(comp) : null
+    if (!media) return setPreviewVisible(false)
+    trackPreview(event)
+    setPreview((prev) => (prev?.poster === media.poster ? prev : media))
+    setPreviewVisible(true)
+  }
+  const hidePreview = () => setPreviewVisible(false)
+  React.useEffect(() => previewOpacity.jump(0), [pathname, previewOpacity])
 
   // Move the pill on click, not when the next page finishes loading, so the
   // list answers immediately. The route catches up and confirms it.
@@ -85,7 +222,11 @@ export function DocsInsetSidebar({ className }: { className?: string }) {
       <nav
         ref={navRef}
         aria-label="Components"
+        onPointerEnter={warmPosters}
+        onPointerMove={trackPreview}
         onPointerLeave={onListLeave}
+        // Rows scroll under a still pointer, so the card would describe the wrong row.
+        onScroll={hidePreview}
         className="relative min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-8 [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-32px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {hover && (
@@ -128,8 +269,13 @@ export function DocsInsetSidebar({ className }: { className?: string }) {
                         href={item.href}
                         ref={isActive ? activeRef : undefined}
                         aria-current={pathname === item.href ? "page" : undefined}
-                        onPointerEnter={onRowEnter}
+                        onPointerEnter={(event) => {
+                          onRowEnter(event)
+                          showPreview(item.href, event)
+                        }}
+                        onPointerLeave={hidePreview}
                         onClick={(event) => {
+                          hidePreview()
                           if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
                           setActiveHref(item.href)
                         }}
@@ -157,6 +303,15 @@ export function DocsInsetSidebar({ className }: { className?: string }) {
           )
         })}
       </nav>
+      {preview && (
+        <HoverPreviewCard
+          media={preview}
+          x={previewX}
+          y={previewY}
+          opacity={previewOpacity}
+          reduceMotion={Boolean(reduceMotion)}
+        />
+      )}
     </aside>
   )
 }
