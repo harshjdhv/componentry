@@ -1,0 +1,113 @@
+.dh-seg {
+  position: relative;
+  display: inline-flex;
+  padding: 0.22em;
+  border-radius: 0.75em;
+  background: var(--dh-well, #ededeb);
+  font-size: 1em;
+}
+.dh-seg button {
+  position: relative;
+  z-index: 1;
+  height: 2em;
+  padding: 0 0.9em;
+  border: 0;
+  border-radius: 0.52em;
+  background: transparent;
+  color: var(--dh-muted, #5c5c5c);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.dh-seg button[aria-checked="true"] {
+  color: var(--dh-fg, #171717);
+}
+.dh-seg::before,
+.dh-seg:not([data-ready]) button[aria-checked="true"] {
+  background: var(--dh-raised, #fff);
+  box-shadow: 0 0 0 0.5px var(--dh-edge, #d6d6d2), 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.dh-seg[data-ready]::before {
+  content: "";
+  position: absolute;
+  top: 0.22em;
+  bottom: 0.22em;
+  left: 0;
+  width: var(--dh-seg-width);
+  border-radius: 0.52em;
+  transform: translateX(var(--dh-seg-left));
+  transition:
+    transform 380ms cubic-bezier(0.3, 1.25, 0.4, 1),
+    width 380ms cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+.dh-seg[data-still]::before {
+  transition: none;
+}
+.dh-seg button:focus-visible {
+  outline: 2px solid var(--dh-faint, #8a8a8a);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dh-seg::before { transition: none; }
+}
+
+/*
+ * Project look for the control above, set on a parent (`.dh-theme`) so the
+ * design's own rules stay untouched: the site's segmented-control style (muted
+ * track, raised background pill, 80% labels with icons), with the design's
+ * sliding pill.
+ */
+.dh-theme {
+  --dh-well: var(--muted);
+  --dh-raised: var(--background);
+  --dh-fg: var(--foreground);
+  --dh-muted: color-mix(in oklab, var(--foreground) 80%, transparent);
+  --dh-edge: transparent;
+  --dh-faint: var(--ring);
+}
+.dark .dh-theme {
+  --dh-raised: var(--input);
+}
+.dh-theme .dh-seg {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+}
+.dh-theme .dh-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+  font-size: 16px;
+}
+@media (min-width: 640px) {
+  .dh-theme .dh-seg button {
+    height: 30px;
+    font-size: 14px;
+  }
+}
+.dh-theme .dh-seg button:hover {
+  color: var(--dh-fg);
+}
+.dh-theme .dh-seg button svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0 -2px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.dh-theme .dh-seg[data-ready]::before {
+  top: 2px;
+  bottom: 2px;
+  border-radius: 6px;
+}
+.dh-theme .dh-seg::before,
+.dh-theme .dh-seg:not([data-ready]) button[aria-checked="true"] {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}

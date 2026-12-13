@@ -68,7 +68,7 @@
 /* scoped to this page's own links; page-wide rules here would outrank the
    Tailwind-layered HeroButtons and repaint them */
 .eyebrow:focus-visible,
-.frame:focus-visible {
+.tileLabel:focus-visible {
   outline: none;
   background-image: linear-gradient(var(--focus), var(--focus));
 }
@@ -151,66 +151,78 @@
 
 /* ── stage ───────────────────────────────────────── */
 /* same rail as the site header and the sections below */
-.stageWrap { margin-top: clamp(32px, 5vh, 48px); padding: 0 max(1.5rem, calc((100vw - 1360px) / 2)); }
-.stage {
-  position: relative;
-  overflow: clip;
-  border-radius: var(--r-xl);
-  padding: clamp(28px, 4vw, 56px) clamp(12px, 2.4vw, 32px) clamp(12px, 2.4vw, 32px);
-  background: var(--sky);
-}
-.stageGrid {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr 1fr;
-  gap: var(--gut);
-  align-items: end;
-}
-.stageGrid > :nth-child(1) { rotate: -2deg; translate: 0 10px; }
-.stageGrid > :nth-child(3) { rotate: 2deg; translate: 0 10px; }
-@media (max-width: 760px) {
-  .stageGrid { grid-template-columns: 1fr; }
-  .stageGrid > :nth-child(1), .stageGrid > :nth-child(3) { display: none; }
-}
+.stageWrap { margin-top: clamp(40px, 6vh, 64px); padding: 0 max(1.5rem, calc((100vw - 1360px) / 2)); }
 
-/* a white window around a preview */
-.frame {
-  display: block;
-  color: inherit;
-  padding: 8px;
-  border-radius: var(--r-l);
-  background: var(--surface);
-  box-shadow: var(--lift);
-  text-decoration: none;
-  transition: translate 0.3s var(--ease);
+/* a borderless bento of live components */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, clamp(220px, 22vw, 280px));
+  grid-template-areas:
+    "eyes dock dock lines"
+    "velocity velocity repel lines";
+  gap: 10px;
 }
-.frame:hover { translate: 0 -4px; }
-.frameTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 6px 10px;
-  font-size: 13.5px;
-  font-weight: 550;
+@media (max-width: 900px) {
+  .bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 240px);
+    grid-template-areas:
+      "dock dock"
+      "eyes repel"
+      "velocity velocity";
+  }
+  .bento > :nth-child(3) { display: none; }
 }
-.dots { display: flex; gap: 5px; }
-.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--wash-3); }
-.frameTop span:last-child { color: var(--text); font-weight: 500; }
-.media {
+.tile {
   position: relative;
-  aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-radius: var(--r-m);
+  border-radius: var(--r-l);
   background: var(--wash);
 }
-.media video, .media img {
+.tileBody { position: absolute; inset: 0; display: grid; place-items: center; }
+.tileLabel {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.tileLabel span { opacity: 0; translate: -2px 2px; transition: opacity 0.15s, translate 0.2s var(--ease); }
+.tile:hover .tileLabel { color: var(--ink); }
+.tile:hover .tileLabel span { opacity: 1; translate: 0 0; }
+
+.dockBed {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  display: grid;
+  place-items: center;
+  padding-top: 40px;
+  background: radial-gradient(color-mix(in oklab, var(--text) 20%, transparent) 1px, transparent 1px) 0 0 / 16px 16px;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .frame { transition: none; }
+.velocity {
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+.velocityText {
+  font-size: clamp(44px, 5vw, 76px);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  color: var(--text);
+}
+.repelText {
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  cursor: default;
 }
