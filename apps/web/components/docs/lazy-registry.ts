@@ -10,6 +10,10 @@ const docsImportMap: Record<
     | { [key: string]: React.ComponentType<Record<string, unknown>> }
   >
 > = {
+  "3d-reflection-carousel": () =>
+    import("@/components/docs/3d-reflection-carousel").then((m) => ({
+      default: m.ThreeDReflectionCarouselDocs,
+    })),
   "heatmap-logo": () =>
     import("@/components/docs/heatmap-logo").then((m) => ({
       default: m.HeatmapLogoDocs,
