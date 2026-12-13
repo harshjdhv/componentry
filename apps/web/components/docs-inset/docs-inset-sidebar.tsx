@@ -246,7 +246,7 @@ export function DocsInsetSidebar({ className }: { className?: string }) {
             aria-hidden
             style={{ transform: `translateY(${pill.y}px)` }}
             className={cn(
-              "pointer-events-none absolute top-0 right-3 left-3 h-[30px] rounded-md bg-black/[0.05] will-change-transform dark:bg-white/[0.07]",
+              "pointer-events-none absolute top-0 right-3 left-3 h-[30px] rounded-md bg-black/[0.04] will-change-transform dark:bg-white/[0.055]",
               pill.animate && !reduceMotion && "transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
             )}
           />

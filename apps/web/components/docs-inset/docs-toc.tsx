@@ -128,14 +128,13 @@ export function DocsToc({ className }: { className?: string }) {
     history.replaceState(null, "", `#${id}`)
   }
 
-  // Plain list: subsections step in, and only colour/weight marks the current
-  // item so nothing shifts or reflows. Type matches the left sidebar's rows
-  // (14px) so the rail reads at the same scale as the page.
+  // Plain list, no pills: only colour/weight marks the current item. Type and
+  // greys match the left sidebar's rows so both sides read as one system.
   return (
     <nav aria-label="On this page" className={cn("text-sm", className)}>
       {/* Same label style as the left sidebar's group headings. */}
-      <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">On this page</p>
-      <ul className="flex flex-col gap-0.5">
+      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">On this page</p>
+      <ul className="flex flex-col">
         {items.map((item) => {
           const active = item.id === activeId
           return (
@@ -145,11 +144,11 @@ export function DocsToc({ className }: { className?: string }) {
                 onClick={(event) => jump(event, item.id)}
                 aria-current={active ? "location" : undefined}
                 className={cn(
-                  "block rounded-md py-[3px] text-[14px] leading-6 transition-colors duration-150",
+                  "block rounded-sm py-1.5 text-[14px] leading-[18px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-zinc-400",
                   item.depth >= 3 && "pl-3",
                   active
-                    ? "font-medium text-foreground"
-                    : "text-zinc-500 hover:text-foreground dark:text-zinc-400"
+                    ? "font-medium text-zinc-950 dark:text-white"
+                    : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-300/80 dark:hover:text-zinc-50"
                 )}
               >
                 {item.title}
