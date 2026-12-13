@@ -164,18 +164,16 @@ export function PageContextMenu({ content, slug, source, className }: PageContex
         </span>
       </button>
 
-      {/* Divider between the two halves; hidden while the chevron is raised (menu open). */}
-      <span
-        aria-hidden
-        className="mx-0.5 h-4 w-px shrink-0 bg-foreground/15 transition-opacity duration-150 has-[+[data-popup-open]]:opacity-0"
-      />
+      {/* Divider between the two halves. */}
+      <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-foreground/15" />
 
       <Menu>
         <MenuTrigger
           aria-label="More ways to use this page"
           className={cn(
             SEGMENT,
-            "group/trigger px-[calc(--spacing(1.5)-1px)] data-popup-open:bg-background data-popup-open:text-foreground data-popup-open:shadow-sm/5 dark:data-popup-open:bg-input"
+            // Square, so the raised (open) state is a tile, not a tall sliver.
+            "group/trigger aspect-square px-0 data-popup-open:bg-background data-popup-open:text-foreground data-popup-open:shadow-sm/5 dark:data-popup-open:bg-input"
           )}
         >
           <ChevronDown
