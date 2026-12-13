@@ -3,27 +3,29 @@
 import { cn } from "@workspace/ui/lib/utils";
 import {
   CanvasTexture,
+  CircleGeometry,
   DoubleSide,
+  FramebufferTexture,
   Group,
+  HalfFloatType,
   LinearFilter,
   Mesh,
-  NoToneMapping,
+  NoBlending,
+  OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
   Raycaster,
-  SRGBColorSpace,
   Scene,
   ShaderMaterial,
   Texture,
   TextureLoader,
   Vector2,
   Vector3,
-  Vector4,
+  VideoTexture,
   WebGLRenderer,
-  type Object3D,
+  WebGLRenderTarget,
 } from "three";
 import {
-  type CSSProperties,
   type KeyboardEvent,
   useEffect,
   useMemo,
@@ -34,10 +36,12 @@ import {
 export interface ReflectionCarouselItem {
   /** Still image shown on the panel. */
   src: string;
+  /** Optional muted loop. The still is used while loading and for reduced motion. */
+  video?: string;
   /** Accessible description for the media. */
   alt: string;
-  /** Display title. Use a slash or newline to split it across two lines. */
-  title: string;
+  /** Optional title drawn over the panel until it is hovered. Use a slash or newline to split it across two lines. */
+  title?: string;
   /** Optional smaller line under the title. */
   subtitle?: string;
   /** Optional destination for the panel. */
@@ -59,6 +63,8 @@ export interface ReflectionCarouselProps {
   autoRotate?: boolean;
   /** Idle rotation speed in panels per second. */
   autoRotateSpeed?: number;
+  /** Play video panels when visible. */
+  playVideos?: boolean;
   /** Pause idle rotation while a panel is hovered. */
   pauseOnHover?: boolean;
   /** Allow the ring to be dragged. */
@@ -75,6 +81,8 @@ export interface ReflectionCarouselProps {
   lens?: boolean;
   /** Title size as a fraction of the panel height. */
   titleSize?: number;
+  /** CSS font-family for the titles. Defaults to the inherited font. */
+  titleFont?: string;
   /** Panel height in world units. */
   panelHeight?: number;
   /** Camera height above the ring centre. */
@@ -90,14 +98,11 @@ export interface ReflectionCarouselProps {
 const TAU = Math.PI * 2;
 const BASE_RADIUS = 5;
 const REFLECTION_GAP = 0.035;
-const GALLERY_WIDTH_RATIO = 0.90;
-const GALLERY_WIDTH_BY_HEIGHT = 1.73;
-const LOOK_AT_Y = -0.34;
-const CAMERA_FOV = 60;
-const FALLBACK_SIZE = 96;
-const RIPPLE_COUNT = 18;
-const RIPPLE_LIFETIME = 1.65;
-const RIPPLE_SPACING = 0.16;
+const CAMERA_DISTANCE = 7;
+// Water simulation resolution. The reflection is soft, so a coarse grid is enough.
+const FLUID_SIZE = 128;
+// Cap the supersampled back buffer at roughly 4K worth of pixels.
+const PIXEL_BUDGET = 3840 * 2160;
 
 export const REFLECTION_CAROUSEL_DEFAULT_ITEMS: ReflectionCarouselItem[] = [
   {
@@ -144,322 +149,539 @@ export const REFLECTION_CAROUSEL_DEFAULT_ITEMS: ReflectionCarouselItem[] = [
 
 const vertexShader = `
   varying vec2 vUv;
-  varying vec3 vWorldPosition;
-  varying vec3 vWorldNormal;
-  varying float vFacing;
+  varying vec3 vWorld;
+  varying vec3 vNormal;
 
   void main() {
     vUv = uv;
-    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-    vWorldPosition = worldPosition.xyz;
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
-    vec3 viewDirection = normalize(cameraPosition - vWorldPosition);
-    vFacing = dot(vWorldNormal, viewDirection);
-    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    vec4 world = modelMatrix * vec4(position, 1.);
+    vWorld = world.xyz;
+    vNormal = mat3(modelMatrix) * normal;
+    gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
 
+// Both textures contain display-encoded RGB. Grade the media before compositing
+// the lettering, so the lettering keeps its warm white as the panel brightens.
 const fragmentShader = `
   uniform sampler2D uMedia;
   uniform sampler2D uTitle;
-  uniform float uImageAspect;
-  uniform float uPanelAspect;
-  uniform float uIsReflection;
-  uniform float uReflectionStrength;
-  uniform float uTitleOpacity;
-  uniform float uHoverGlow;
-  uniform vec2 uLensCenter;
-  uniform float uLensRadius;
-  uniform float uLensOpacity;
-  uniform float uTime;
-  uniform vec2 uPointer;
-  uniform vec3 uReflectionTint;
-  uniform vec4 uRipples[${RIPPLE_COUNT}];
-
+  uniform vec2 uCrop;
+  uniform float uHover;
   varying vec2 vUv;
-  varying vec3 vWorldPosition;
-  varying vec3 vWorldNormal;
-  varying float vFacing;
+  varying vec3 vWorld;
+  varying vec3 vNormal;
 
-  vec2 coverUv(vec2 uv, float imageAspect, float panelAspect) {
-    vec2 scale = vec2(1.0);
-    if (imageAspect > panelAspect) {
-      scale.x = panelAspect / imageAspect;
-    } else {
-      scale.y = imageAspect / panelAspect;
-    }
-    return (uv - 0.5) * scale + 0.5;
-  }
+  #ifdef WATER
+    uniform float uStrength;
+    uniform sampler2D uFluid;
+    uniform vec2 uViewport;
+    const float texel = 1. / ${FLUID_SIZE}.;
+  #endif
 
   void main() {
-    vec2 surfaceUv = vUv;
-    float depth = vUv.y;
-    float crest = 0.0;
-    if (uIsReflection > 0.5) {
-      // World coordinates keep the phase continuous across panel seams.
-      vec2 water = vWorldPosition.xz;
-      float nearSurface = smoothstep(0.0, 0.2, depth);
-      // Each disturbance stays where it was emitted as its wavefront travels.
-      vec2 slope = vec2(0.0);
-      for (int i = 0; i < ${RIPPLE_COUNT}; i++) {
-        vec4 ripple = uRipples[i];
-        float age = uTime - ripple.w;
-        if (age < 0.0 || age >= ${RIPPLE_LIFETIME}) continue;
-
-        vec3 delta = (vWorldPosition - ripple.xyz) * vec3(1.0, 1.75, 0.65);
-        float radius = length(delta);
-        float front = radius - age * 0.82;
-        float width = 0.13 + age * 0.11;
-        if (abs(front) > width * 2.5) continue;
-
-        float envelope = exp(-front * front / (width * width));
-        float decay = 1.0 - smoothstep(0.0, ${RIPPLE_LIFETIME}, age);
-        float wave = sin(front * 32.0) * envelope * decay * smoothstep(0.0, 0.06, age);
-        slope += delta.xy * wave / max(radius, 0.025);
-      }
-      slope /= 1.0 + 0.55 * length(slope);
-      float idle = sin(depth * 28.0 + dot(water, vec2(2.4, 3.1)) - uTime * 1.8);
-      crest = nearSurface * max(slope.y, 0.0);
-      surfaceUv += nearSurface * (
-        vec2(0.003, 0.001) * idle + slope * vec2(0.067, 0.05)
+    vec3 normal = normalize(vNormal);
+    vec3 view = normalize(cameraPosition - vWorld);
+    float facing = abs(dot(normal, view));
+    float light = .6 + .4 * pow(facing, .45);
+    vec2 uv = (vUv - .5) * uCrop + .5;
+    float alpha = 1.;
+    #ifdef WATER
+      // The water lives in screen space, so a stroke across two panels
+      // leaves one continuous wake.
+      vec2 screen = gl_FragCoord.xy / uViewport;
+      vec2 slope = vec2(
+        texture2D(uFluid, screen + vec2(texel, 0.)).r - texture2D(uFluid, screen - vec2(texel, 0.)).r,
+        texture2D(uFluid, screen + vec2(0., texel)).r - texture2D(uFluid, screen - vec2(0., texel)).r
       );
-      surfaceUv = clamp(surfaceUv, 0.0, 1.0);
-    }
+      uv -= slope * uCrop * .5;
+      vec2 blur = vec2(.003, .006) * (.3 + vUv.y) * uCrop;
+      vec3 rgb = texture2D(uMedia, uv).rgb * .4;
+      rgb += .15 * (texture2D(uMedia, uv + vec2(blur.x, 0.)).rgb
+                   + texture2D(uMedia, uv - vec2(blur.x, 0.)).rgb
+                   + texture2D(uMedia, uv + vec2(0., blur.y)).rgb
+                   + texture2D(uMedia, uv - vec2(0., blur.y)).rgb);
+      vec3 surface = normalize(vec3(-slope, .02));
+      float glint = pow(max(0., dot(surface, vec3(.57735))), 30.);
+      float wet = smoothstep(0., .1, texture2D(uFluid, screen).r);
+      rgb += glint * wet * 5.;
+      alpha = uStrength * pow(1. - vUv.y, 2.6);
+    #else
+      vec3 rgb = texture2D(uMedia, uv).rgb;
+    #endif
+    rgb = max(vec3(0.), (rgb - .5) * 1.3 + .5) * mix(.87, 1.5, uHover);
 
-    vec2 uv = coverUv(surfaceUv, uImageAspect, uPanelAspect);
-    if (uIsReflection < 0.5) {
-      uv += uPointer * vec2(0.006, 0.004) * (1.0 - clamp(abs(vFacing), 0.0, 1.0));
-    }
-
-    // Screen coordinates keep one circular lens aligned across curved panels.
-    vec2 lensPoint = (gl_FragCoord.xy - uLensCenter) / max(uLensRadius, 1.0);
-    float lensRadius = length(lensPoint);
-    float refraction = (1.0 - smoothstep(0.88, 1.0, lensRadius)) * uLensOpacity;
-    vec4 texel;
-    if (uIsReflection > 0.5) {
-      vec2 blur = vec2(0.0, 0.002 + depth * 0.007);
-      texel = texture2D(uMedia, uv) * 0.42;
-      texel += texture2D(uMedia, uv + blur) * 0.29;
-      texel += texture2D(uMedia, uv - blur) * 0.29;
-    } else {
-      texel = texture2D(uMedia, uv);
-      if (refraction > 0.002) {
-        vec2 offset = lensPoint * vec2(0.045, 0.08) * (0.45 - lensRadius * lensRadius);
-        vec3 glass;
-        glass.r = texture2D(uMedia, uv + offset * 1.22).r;
-        glass.g = texture2D(uMedia, uv + offset).g;
-        glass.b = texture2D(uMedia, uv + offset * 0.78).b;
-        texel.rgb = mix(texel.rgb, glass, refraction);
-      }
-    }
-
-    vec3 color = texel.rgb;
-    float facing = clamp(abs(vFacing), 0.0, 1.0);
-    color *= mix(0.58, 1.0, pow(facing, 0.45));
-
-    vec4 title = texture2D(uTitle, surfaceUv);
-    color = mix(color, title.rgb, title.a * uTitleOpacity);
-
-    if (uIsReflection > 0.5) {
-      color = mix(uReflectionTint, color, 0.86);
-      color = mix(color, vec3(0.72, 0.85, 1.0), crest * 0.30);
-    } else {
-      color *= 1.0 + 0.32 * uHoverGlow;
-      float halo = exp(-0.55 * lensRadius * lensRadius);
-      float rim = 1.0 - smoothstep(0.0, 0.09, abs(lensRadius - 0.94));
-      float glint = exp(-28.0 * dot(lensPoint - vec2(-0.35, 0.48), lensPoint - vec2(-0.35, 0.48)));
-      vec3 pearl = 0.68 + 0.32 * cos(5.0 * lensPoint.y + 2.0 * lensPoint.x + vec3(0.0, 2.1, 4.2));
-      color = mix(color, vec3(1.0, 0.97, 0.92), halo * uLensOpacity * 0.23);
-      color = mix(color, pearl, rim * uLensOpacity * 0.78);
-      color += glint * uLensOpacity * 0.48;
-    }
-
-    float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-    float alpha = smoothstep(0.0, 0.0016, edge);
-    if (uIsReflection > 0.5) {
-      alpha *= uReflectionStrength * pow(1.0 - depth, 2.05) * (0.92 + 0.08 * crest);
-    }
-    if (!gl_FrontFacing && uIsReflection < 0.5) {
-      color *= 0.055;
-    }
-
-    gl_FragColor = vec4(color, alpha);
-    #include <colorspace_fragment>
+    vec3 tangent = vec3(normal.z, 0., -normal.x);
+    vec2 drift = vec2(dot(view, tangent), view.y) * .035;
+    // Read just the mask to avoid a dark fringe from transparent mipmap pixels.
+    float ink = texture2D(uTitle, vUv - drift).a;
+    vec3 ivory = vec3(241., 241., 230.) / 255.;
+    rgb = mix(rgb, ivory, ink * .96 * (1. - uHover)) * light;
+    #ifdef WATER
+      rgb *= vec3(.78, .84, .85);
+    #endif
+    if (!gl_FrontFacing) rgb *= .055;
+    // A hairline of shadow keeps neighbouring panels from merging.
+    vec2 inset = min(vUv, 1. - vUv);
+    rgb *= smoothstep(0., .0015, min(inset.x, inset.y));
+    gl_FragColor = vec4(rgb, alpha);
   }
 `;
 
-interface PanelEntry {
-  itemIndex: number;
-  panelIndex: number;
-  material: ShaderMaterial;
-  reflectionMaterial: ShaderMaterial | null;
+// A small crop of the rendered gallery lets the lens refract across seams
+// without rendering the whole scene a second time.
+function createLens() {
+  // Large enough for the lens at a supersampled pixel ratio.
+  const snapshot = new FramebufferTexture(512, 512);
+  snapshot.minFilter = snapshot.magFilter = LinearFilter;
+  const origin = new Vector2();
+  const opacity = { value: 0 };
+  const geometry = new CircleGeometry(0.14, 64);
+  const material = new ShaderMaterial({
+    uniforms: {
+      uCrop: { value: snapshot },
+      uOrigin: { value: origin },
+      uOpacity: opacity,
+    },
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    vertexShader,
+    fragmentShader: `
+      uniform sampler2D uCrop;
+      uniform vec2 uOrigin;
+      uniform float uOpacity;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 p = 2. * vUv - 1.;
+        float r = length(p);
+        vec3 normal = vec3(p, sqrt(max(0., 1. - r * r)));
+        vec2 size = vec2(textureSize(uCrop, 0));
+        vec2 uv = (gl_FragCoord.xy - uOrigin) / size;
+        vec2 bend = p / max(fwidth(p), vec2(.001)) / size;
+        uv -= bend * (.57 - .33 * r * r);
+        vec2 split = bend * .055;
+        vec3 glass = vec3(texture2D(uCrop, clamp(uv + split, 0., 1.)).r,
+                          texture2D(uCrop, clamp(uv, 0., 1.)).g,
+                          texture2D(uCrop, clamp(uv - split, 0., 1.)).b);
+        float shine = max(0., dot(normal, normalize(vec3(-.55, .75, 1.))));
+        glass *= 1.1;
+        glass += vec3(.9, .96, 1.) * (.75 * pow(shine, 36.) + .2 * smoothstep(.72, 1., r));
+        glass = mix(glass, vec3(.88, .96, 1.), .48 * pow(1. - normal.z, 2.8));
+
+        // Signed distance to the shaft and the two arms of the arrow.
+        float shaft = length(vec2(p.x - clamp(p.x, -.45, .43), p.y));
+        vec2 q = vec2(.43 - p.x, abs(p.y));
+        vec2 arm = vec2(.34, .31);
+        float head = length(q - arm * clamp(dot(q, arm) / dot(arm, arm), 0., 1.));
+        float ink = 1. - smoothstep(.025, .025 + fwidth(p.x), min(shaft, head));
+        gl_FragColor = vec4(mix(glass, vec3(1.), ink), uOpacity * .96);
+      }
+    `,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.renderOrder = 10;
+  const center = new Vector3();
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
+    center.copy(mesh.position).project(camera);
+    origin.set(
+      Math.round(
+        ((center.x + 1) * renderer.domElement.width) / 2 -
+          snapshot.image.width / 2,
+      ),
+      Math.round(
+        ((center.y + 1) * renderer.domElement.height) / 2 -
+          snapshot.image.height / 2,
+      ),
+    );
+    renderer.copyFramebufferToTexture(snapshot, origin);
+  };
+  return {
+    mesh,
+    opacity,
+    dispose() {
+      geometry.dispose();
+      snapshot.dispose();
+      material.dispose();
+    },
+  };
 }
 
-interface Runtime {
-  renderer: WebGLRenderer;
-  scene: Scene;
-  camera: PerspectiveCamera;
-  ring: Group;
-  reflection: Group | null;
-  panelMeshes: Object3D[];
-  panels: PanelEntry[];
-  titleTextures: Texture[];
-  imageTextures: Array<Texture | null>;
-  fallbackTexture: Texture;
-  targetPosition: number;
-  displayPosition: number;
-  velocity: number;
-  momentum: boolean;
-  dragging: boolean;
-  focused: boolean;
-  visible: boolean;
-  reducedMotion: boolean;
-  hoveredPanel: number | null;
-  pointer: Vector2;
-  smoothing: number;
-  disposed: boolean;
-  setSlide: (index: number) => void;
+const screenQuadVertex = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, .999, 1.);
+  }
+`;
+
+// Slow fog behind the ring. It is drawn first and fills every pixel, so the
+// canvas is opaque wherever the backdrop colour is known.
+function createMist(background: [number, number, number], dark: boolean) {
+  const time = { value: 0 };
+  const aspect = { value: 1 };
+  const geometry = new PlaneGeometry(2, 2);
+  const material = new ShaderMaterial({
+    uniforms: {
+      uTime: time,
+      uAspect: aspect,
+      uBackground: { value: new Vector3(...background) },
+      uTone: { value: dark ? 1 : -0.6 },
+    },
+    vertexShader: screenQuadVertex,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uAspect;
+      uniform vec3 uBackground;
+      uniform float uTone;
+      varying vec2 vUv;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f *= f * (3. - 2. * f);
+        return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
+                   mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y);
+      }
+
+      void main() {
+        vec2 p = (vUv - .5) * vec2(uAspect, 1.);
+        vec2 q = p * 5. + vec2(uTime * .012, 0.);
+        float fog = 0.;
+        float amount = .5;
+        for (int i = 0; i < 4; i++) {
+          fog += amount * noise(q);
+          q = mat2(1.6, -1.2, 1.2, 1.6) * q + 7.3;
+          amount *= .5;
+        }
+        // Two bands: a haze above the ring and a faint one on the floor.
+        float bands = exp(-pow((vUv.y - .83) * 5., 2.))
+                    + .18 * exp(-pow((vUv.y - .12) * 7., 2.));
+        float vignette = 1. - smoothstep(.25, 1.35, length(p));
+        vec3 haze = vec3(.055, .071, .077) * pow(fog, 2.5) * bands * vignette;
+        float grain = (hash(gl_FragCoord.xy) - .5) * .003;
+        gl_FragColor = vec4(max(uBackground + haze * uTone + grain, 0.), 1.);
+      }
+    `,
+    depthTest: false,
+    depthWrite: false,
+    blending: NoBlending,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1000;
+  return {
+    mesh,
+    time,
+    aspect,
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
+// A small stable-fluids solver. Pointer strokes push dye around a velocity
+// field; the reflection reads the dye's slope to refract and catch light.
+function createFluid(renderer: WebGLRenderer) {
+  const target = () =>
+    new WebGLRenderTarget(FLUID_SIZE, FLUID_SIZE, {
+      type: HalfFloatType,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      depthBuffer: false,
+    });
+  const pair = () => {
+    let read = target();
+    let write = target();
+    return {
+      get read() {
+        return read;
+      },
+      get write() {
+        return write;
+      },
+      swap() {
+        [read, write] = [write, read];
+      },
+      dispose() {
+        read.dispose();
+        write.dispose();
+      },
+    };
+  };
+  const velocity = pair();
+  const dye = pair();
+  const pressure = pair();
+  const divergence = target();
+  const curl = target();
+
+  const header = `
+    uniform sampler2D uA;
+    uniform sampler2D uB;
+    varying vec2 vUv;
+    const vec2 dx = vec2(1. / ${FLUID_SIZE}., 0.);
+    const vec2 dy = vec2(0., 1. / ${FLUID_SIZE}.);
+  `;
+  const pass = (body: string, extra: Record<string, { value: unknown }> = {}) =>
+    new ShaderMaterial({
+      uniforms: { uA: { value: null }, uB: { value: null }, ...extra },
+      vertexShader: screenQuadVertex,
+      fragmentShader: header + body,
+      depthTest: false,
+      depthWrite: false,
+    });
+
+  const point = new Vector2();
+  const amount = new Vector3();
+  const splat = pass(
+    `
+    uniform vec2 uPoint;
+    uniform vec3 uAmount;
+    uniform float uAspect;
+    void main() {
+      vec2 p = vUv - uPoint;
+      p.x *= uAspect;
+      vec3 base = texture2D(uA, vUv).rgb;
+      gl_FragColor = vec4(base + exp(-dot(p, p) / .0012) * uAmount, 1.);
+    }
+  `,
+    {
+      uPoint: { value: point },
+      uAmount: { value: amount },
+      uAspect: { value: 1 },
+    },
+  );
+  const advect = pass(
+    `
+    uniform float uDt;
+    uniform float uKeep;
+    void main() {
+      vec2 from = vUv - uDt * texture2D(uA, vUv).xy * dx.x;
+      gl_FragColor = vec4(uKeep * texture2D(uB, from).rgb, 1.);
+    }
+  `,
+    { uDt: { value: 0 }, uKeep: { value: 1 } },
+  );
+  const vorticity = pass(`
+    void main() {
+      float l = texture2D(uA, vUv - dx).y;
+      float r = texture2D(uA, vUv + dx).y;
+      float t = texture2D(uA, vUv + dy).x;
+      float b = texture2D(uA, vUv - dy).x;
+      gl_FragColor = vec4(.5 * (r - l - t + b), 0., 0., 1.);
+    }
+  `);
+  const swirl = pass(
+    `
+    uniform float uDt;
+    void main() {
+      float l = texture2D(uB, vUv - dx).x;
+      float r = texture2D(uB, vUv + dx).x;
+      float t = texture2D(uB, vUv + dy).x;
+      float b = texture2D(uB, vUv - dy).x;
+      vec2 force = .5 * vec2(abs(t) - abs(b), abs(r) - abs(l));
+      force /= length(force) + .0001;
+      force *= 20. * texture2D(uB, vUv).x * vec2(1., -1.);
+      gl_FragColor = vec4(texture2D(uA, vUv).xy + force * uDt, 0., 1.);
+    }
+  `,
+    { uDt: { value: 0 } },
+  );
+  const diverge = pass(`
+    void main() {
+      float l = texture2D(uA, vUv - dx).x;
+      float r = texture2D(uA, vUv + dx).x;
+      float t = texture2D(uA, vUv + dy).y;
+      float b = texture2D(uA, vUv - dy).y;
+      vec2 c = texture2D(uA, vUv).xy;
+      // Reflect the flow at the borders so dye does not pile up there.
+      if (vUv.x - dx.x < 0.) l = -c.x;
+      if (vUv.x + dx.x > 1.) r = -c.x;
+      if (vUv.y + dy.y > 1.) t = -c.y;
+      if (vUv.y - dy.y < 0.) b = -c.y;
+      gl_FragColor = vec4(.5 * (r - l + t - b), 0., 0., 1.);
+    }
+  `);
+  const fade = pass(`
+    void main() {
+      gl_FragColor = vec4(.8 * texture2D(uA, vUv).x, 0., 0., 1.);
+    }
+  `);
+  const relax = pass(`
+    void main() {
+      float l = texture2D(uA, vUv - dx).x;
+      float r = texture2D(uA, vUv + dx).x;
+      float t = texture2D(uA, vUv + dy).x;
+      float b = texture2D(uA, vUv - dy).x;
+      gl_FragColor = vec4(.25 * (l + r + t + b - texture2D(uB, vUv).x), 0., 0., 1.);
+    }
+  `);
+  const project = pass(`
+    void main() {
+      float l = texture2D(uA, vUv - dx).x;
+      float r = texture2D(uA, vUv + dx).x;
+      float t = texture2D(uA, vUv + dy).x;
+      float b = texture2D(uA, vUv - dy).x;
+      vec2 v = texture2D(uB, vUv).xy - .5 * vec2(r - l, t - b);
+      gl_FragColor = vec4(v, 0., 1.);
+    }
+  `);
+  const materials = [
+    splat,
+    advect,
+    vorticity,
+    swirl,
+    diverge,
+    fade,
+    relax,
+    project,
+  ];
+
+  const scene = new Scene();
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const geometry = new PlaneGeometry(2, 2);
+  const quad = new Mesh(geometry, splat);
+  quad.frustumCulled = false;
+  scene.add(quad);
+  const run = (
+    material: ShaderMaterial,
+    output: WebGLRenderTarget,
+    a: WebGLRenderTarget,
+    b?: WebGLRenderTarget,
+  ) => {
+    material.uniforms.uA!.value = a.texture;
+    material.uniforms.uB!.value = b?.texture ?? null;
+    quad.material = material;
+    renderer.setRenderTarget(output);
+    renderer.render(scene, camera);
+  };
+
+  const queue: number[][] = [];
+  return {
+    get texture() {
+      return dye.read.texture;
+    },
+    /** Position in 0–1 with y up, motion in grid cells per second. */
+    push(x: number, y: number, vx: number, vy: number, aspect: number) {
+      queue.push([x, y, vx, vy, aspect]);
+    },
+    step(dt: number) {
+      const previous = renderer.getRenderTarget();
+      for (const [x, y, vx, vy, aspect] of queue.splice(0)) {
+        point.set(x!, y!);
+        splat.uniforms.uAspect!.value = aspect;
+        amount.set(vx!, vy!, 0);
+        run(splat, velocity.write, velocity.read);
+        velocity.swap();
+        amount.setScalar(0.9);
+        run(splat, dye.write, dye.read);
+        dye.swap();
+      }
+      run(vorticity, curl, velocity.read);
+      swirl.uniforms.uDt!.value = dt;
+      run(swirl, velocity.write, velocity.read, curl);
+      velocity.swap();
+      run(diverge, divergence, velocity.read);
+      run(fade, pressure.write, pressure.read);
+      pressure.swap();
+      for (let i = 0; i < 24; i++) {
+        run(relax, pressure.write, pressure.read, divergence);
+        pressure.swap();
+      }
+      run(project, velocity.write, pressure.read, velocity.read);
+      velocity.swap();
+      advect.uniforms.uDt!.value = dt;
+      advect.uniforms.uKeep!.value = 1;
+      run(advect, velocity.write, velocity.read, velocity.read);
+      velocity.swap();
+      // Dye lingers for several seconds, like a wake settling.
+      advect.uniforms.uKeep!.value = Math.pow(0.998, dt * 60);
+      run(advect, dye.write, velocity.read, dye.read);
+      dye.swap();
+      renderer.setRenderTarget(previous);
+    },
+    dispose() {
+      velocity.dispose();
+      dye.dispose();
+      pressure.dispose();
+      divergence.dispose();
+      curl.dispose();
+      materials.forEach((material) => material.dispose());
+      geometry.dispose();
+    },
+  };
+}
+
+// Resolve any CSS colour, including oklch, to display-encoded RGB.
+function readBackground(element: HTMLElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.fillStyle = window.getComputedStyle(element).backgroundColor;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+  return a === 255
+    ? ([r! / 255, g! / 255, b! / 255] as [number, number, number])
+    : null;
 }
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function panelCount(count: number) {
-  if (count <= 0) return 0;
-  return count >= 8 ? count : count * Math.ceil(12 / count);
-}
-
-function createFallbackTexture(isDark: boolean) {
-  const canvas = document.createElement("canvas");
-  canvas.width = FALLBACK_SIZE;
-  canvas.height = FALLBACK_SIZE;
-  const context = canvas.getContext("2d");
-  if (context) {
-    const gradient = context.createLinearGradient(0, 0, 0, FALLBACK_SIZE);
-    gradient.addColorStop(0, isDark ? "#171b1c" : "#eceae4");
-    gradient.addColorStop(1, isDark ? "#07090a" : "#f7f6f2");
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, FALLBACK_SIZE, FALLBACK_SIZE);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
-function drawSpacedText(
-  context: CanvasRenderingContext2D,
-  text: string,
-  centerX: number,
-  centerY: number,
-  spacing: number,
-) {
-  const characters = Array.from(text);
-  const widths = characters.map((character) => context.measureText(character).width);
-  const total =
-    widths.reduce((sum, width) => sum + width, 0) +
-    spacing * Math.max(characters.length - 1, 0);
-  const previousAlign = context.textAlign;
-  context.textAlign = "left";
-  let cursor = centerX - total / 2;
-  characters.forEach((character, index) => {
-    context.fillText(character, cursor, centerY);
-    cursor += (widths[index] ?? 0) + spacing;
-  });
-  context.textAlign = previousAlign;
-}
-
 function createTitleTexture(
   item: ReflectionCarouselItem,
-  panelAspect: number,
+  aspect: number,
   titleSize: number,
-  fontFamily: string,
+  family: string,
 ) {
-  const width = 1024;
-  const height = Math.max(128, Math.round(width / Math.max(panelAspect, 0.1)));
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-
-  if (context) {
-    const fontSize = Math.max(20, Math.round(height * clamp(titleSize, 0.05, 0.4)));
-    const lines = item.title
-      .toUpperCase()
-      .split(/\s*\/\s*|\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const lineHeight = fontSize * 1.04;
-    const blockHeight = lineHeight * Math.max(lines.length, 1);
-    const startY = height / 2 - blockHeight / 2 + lineHeight / 2;
-
-    context.clearRect(0, 0, width, height);
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.font = `500 ${fontSize}px ${fontFamily}`;
-    context.fillStyle = "#ffffff";
-    context.shadowColor = "rgba(0, 0, 0, 0.35)";
-    context.shadowBlur = fontSize * 0.35;
-    context.shadowOffsetY = fontSize * 0.04;
-
-    lines.forEach((line, index) => {
-      drawSpacedText(
-        context,
-        line,
-        width / 2,
-        startY + index * lineHeight,
-        fontSize * 0.055,
-      );
-    });
-
-    if (item.subtitle) {
-      const subtitleSize = Math.max(12, Math.round(fontSize * 0.34));
-      context.font = `400 ${subtitleSize}px ${fontFamily}`;
-      context.globalAlpha = 0.7;
-      drawSpacedText(
-        context,
-        item.subtitle.toUpperCase(),
-        width / 2,
-        startY + lines.length * lineHeight + subtitleSize * 0.4,
-        subtitleSize * 0.12,
-      );
-      context.globalAlpha = 1;
-    }
+  canvas.width = 1536;
+  canvas.height = Math.round(canvas.width / aspect);
+  const ctx = canvas.getContext("2d")!;
+  const lines = (item.title ?? "")
+    .toUpperCase()
+    .split(/\s*\/\s*|\n/)
+    .filter(Boolean);
+  const size = canvas.height * clamp(titleSize, 0.05, 0.4);
+  ctx.font = `500 ${size}px ${family}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const widest = Math.max(
+    1,
+    ...lines.map((line) => ctx.measureText(line).width),
+  );
+  const fit = Math.min(1, (canvas.width * 0.84) / widest);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(fit, fit);
+  const leading = size * 0.96;
+  lines.forEach((line, index) => {
+    ctx.fillText(line, 0, (index - (lines.length - 1) / 2) * leading);
+  });
+  if (item.subtitle) {
+    ctx.font = `400 ${size * 0.34}px ${family}`;
+    ctx.globalAlpha = 0.8;
+    ctx.fillText(
+      item.subtitle.toUpperCase(),
+      0,
+      (lines.length / 2 + 0.35) * leading,
+      canvas.width * 0.9,
+    );
   }
-
   const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.needsUpdate = true;
+  texture.anisotropy = 4;
   return texture;
-}
-
-function applyImageSettings(texture: Texture, renderer: WebGLRenderer) {
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  texture.needsUpdate = true;
-}
-
-function imageAspect(texture: Texture) {
-  const image = texture.image as
-    | {
-        naturalWidth?: number;
-        naturalHeight?: number;
-        videoWidth?: number;
-        videoHeight?: number;
-        width?: number;
-        height?: number;
-      }
-    | undefined;
-  const width = image?.videoWidth ?? image?.naturalWidth ?? image?.width ?? 1;
-  const height =
-    image?.videoHeight ?? image?.naturalHeight ?? image?.height ?? 1;
-  return width / Math.max(height, 1);
 }
 
 function createPanelGeometry(radius: number, height: number, arc: number) {
-  const geometry = new PlaneGeometry(1, height, 96, 2);
+  const geometry = new PlaneGeometry(1, height, 128, 2);
   const positions = geometry.attributes.position;
   if (positions) {
     for (let index = 0; index < positions.count; index += 1) {
@@ -476,7 +698,6 @@ function createPanelGeometry(radius: number, height: number, arc: number) {
   return geometry;
 }
 
-
 export function ReflectionCarousel({
   items,
   className,
@@ -484,15 +705,17 @@ export function ReflectionCarousel({
   theme = "system",
   autoRotate = true,
   autoRotateSpeed = 0.14,
+  playVideos = true,
   pauseOnHover = true,
   dragRotation = true,
   wheelRotation = true,
   keyboardNavigation = true,
   reflection = true,
-  reflectionStrength = 0.73,
+  reflectionStrength = 0.8,
   lens = true,
   titleSize = 0.145,
-  panelHeight = 1.18,
+  titleFont,
+  panelHeight = 1.12,
   viewOffset = 0.28,
   backgroundColor,
   ariaLabel = "3D reflection carousel",
@@ -500,7 +723,7 @@ export function ReflectionCarousel({
 }: ReflectionCarouselProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const runtimeRef = useRef<Runtime | null>(null);
+  const navigate = useRef<(key: string | number) => void>(null);
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(
     theme === "light" ? "light" : "dark",
   );
@@ -539,662 +762,536 @@ export function ReflectionCarousel({
 
   const isDark = resolvedTheme === "dark";
 
-  const settingsRef = useRef({
+  const settings = useRef({
     autoRotate,
     autoRotateSpeed,
+    playVideos,
     pauseOnHover,
     dragRotation,
     wheelRotation,
-    interactive,
-    reflectionStrength,
     lens,
-    titleSize,
-    viewOffset,
   });
-
-  settingsRef.current = {
+  useEffect(() => {
+    settings.current = {
+      autoRotate,
+      autoRotateSpeed,
+      playVideos,
+      pauseOnHover,
+      dragRotation,
+      wheelRotation,
+      lens,
+    };
+  }, [
     autoRotate,
     autoRotateSpeed,
+    playVideos,
     pauseOnHover,
     dragRotation,
     wheelRotation,
-    interactive,
-    reflectionStrength,
     lens,
-    titleSize,
-    viewOffset,
-  };
+  ]);
 
   useEffect(() => {
     const stage = stageRef.current;
     const canvas = canvasRef.current;
-    if (!stage || !canvas) return;
+    if (!stage || !canvas || !visibleItems.length) return;
 
-    const count = panelCount(visibleItems.length);
-    if (count === 0) return;
-
+    const length = visibleItems.length;
+    const count = length >= 8 ? length : length * Math.ceil(12 / length);
     const height = Math.max(panelHeight, 0.2);
     const slot = TAU / count;
-    const arc = Math.max(slot * 0.65, slot - 0.005);
-    const panelArcWidth = arc * BASE_RADIUS;
-    const panelAspect = panelArcWidth / height;
-    const fontFamily =
+    const arc = slot - 0.005;
+    const aspect = (arc * BASE_RADIUS) / height;
+    const font =
+      titleFont ||
       window.getComputedStyle(stage).fontFamily ||
-      '"Inter Display", "Geist", system-ui, sans-serif';
-
+      "system-ui, sans-serif";
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const renderer = new WebGLRenderer({
       canvas,
       alpha: true,
       antialias: true,
-      powerPreference: "high-performance",
     });
-    renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = SRGBColorSpace;
-    renderer.toneMapping = NoToneMapping;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-
     const scene = new Scene();
-    scene.background = null;
-    const camera = new PerspectiveCamera(CAMERA_FOV, 1, 0.05, 80);
+    const camera = new PerspectiveCamera(60, 1, 0.05, 60);
+    camera.position.set(0, viewOffset, CAMERA_DISTANCE);
+    camera.lookAt(0, 0, BASE_RADIUS);
+
     const ring = new Group();
-    const reflectionGroup = reflection ? new Group() : null;
     scene.add(ring);
-    if (reflectionGroup) {
-      reflectionGroup.scale.y = -1;
-      reflectionGroup.position.y = -height - REFLECTION_GAP;
-      scene.add(reflectionGroup);
+    const backdrop = readBackground(stage);
+    const mist = backdrop && createMist(backdrop, isDark);
+    if (mist) scene.add(mist.mesh);
+    const fluid = reflection ? createFluid(renderer) : null;
+    const viewport = new Vector2(1, 1);
+    const glass = createLens();
+    scene.add(glass.mesh);
+
+    const geometry = createPanelGeometry(BASE_RADIUS, height, arc);
+    const fallback = document.createElement("canvas");
+    fallback.width = fallback.height = 1;
+    const ctx = fallback.getContext("2d")!;
+    ctx.fillStyle = isDark ? "#111" : "#ddd";
+    ctx.fillRect(0, 0, 1, 1);
+    const placeholder = new CanvasTexture(fallback);
+    const loader = new TextureLoader();
+    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    let visible = true;
+
+    // One decoder and one pair of textures per source, even when the ring
+    // repeats the same project several times.
+    const assets = visibleItems.map((item) => {
+      const media = { value: placeholder as Texture };
+      const crop = new Vector2(1, 1);
+      const title = {
+        value: createTitleTexture(item, aspect, titleSize, font),
+      };
+      const still = loader.load(item.src);
+      still.anisotropy = anisotropy;
+      const video = item.video ? document.createElement("video") : null;
+      if (video) {
+        video.crossOrigin = "anonymous";
+        video.playsInline = true;
+        video.muted = true;
+        video.loop = true;
+      }
+      const movie = video && new VideoTexture(video);
+      let playing = false;
+      return {
+        uniforms: {
+          uMedia: media,
+          uCrop: { value: crop },
+          uTitle: title,
+        },
+        retitle() {
+          title.value.dispose();
+          title.value = createTitleTexture(item, aspect, titleSize, font);
+        },
+        update(wanted: boolean) {
+          if (video && item.video && playing !== wanted) {
+            playing = wanted;
+            if (wanted) {
+              if (!video.src) video.src = item.video;
+              void video.play().catch(() => {
+                // Autoplay may be blocked. Keep the still until playback starts.
+              });
+            } else {
+              video.pause();
+            }
+          }
+          const ready =
+            video &&
+            movie &&
+            !video.error &&
+            video.readyState >= 2 &&
+            (!wanted || !video.paused);
+          const texture =
+            ready && settings.current.playVideos && !motion.matches
+              ? movie
+              : still.image
+                ? still
+                : placeholder;
+          if (media.value === texture) return;
+          media.value = texture;
+          const ratio =
+            texture === movie && video
+              ? video.videoWidth / video.videoHeight
+              : texture.image.width / texture.image.height;
+          crop.set(Math.min(1, aspect / ratio), Math.min(1, ratio / aspect));
+        },
+        pause() {
+          playing = false;
+          video?.pause();
+        },
+        dispose() {
+          movie?.dispose();
+          if (video) {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+          }
+          still.dispose();
+          title.value.dispose();
+        },
+      };
+    });
+
+    // A few strokes so the water already holds light when the gallery appears.
+    if (fluid && !motion.matches) {
+      for (let i = 0; i < 8; i++) {
+        fluid.push(
+          Math.random(),
+          Math.random() * 0.4,
+          (Math.random() - 0.5) * 900,
+          (Math.random() - 0.5) * 900,
+          1,
+        );
+      }
     }
 
-    const fallbackTexture = createFallbackTexture(isDark);
-    const geometry = createPanelGeometry(BASE_RADIUS, height, arc);
-    const reflectionGeometry = reflection ? createPanelGeometry(BASE_RADIUS, height, arc) : null;
-    const loader = new TextureLoader();
-    loader.setCrossOrigin("anonymous");
+    // Redraw the titles once a web font has arrived.
+    let disposed = false;
+    void document.fonts
+      ?.load(`500 64px ${font}`)
+      .then(() => {
+        if (!disposed) assets.forEach((asset) => asset.retitle());
+      })
+      .catch(() => {
+        // Keep the fallback lettering.
+      });
 
-    const titleTextures = visibleItems.map((item) =>
-      createTitleTexture(item, panelAspect, titleSize, fontFamily),
-    );
-    const imageTextures: Array<Texture | null> = visibleItems.map(() => null);
-    const panels: PanelEntry[] = [];
-    const panelMeshes: Object3D[] = [];
-
-    const ripples = Array.from(
-      { length: RIPPLE_COUNT },
-      () => new Vector4(0, 0, 0, -RIPPLE_LIFETIME),
-    );
-    let waterTime = 0;
-    let nextRipple = 0;
-    let lastRipplePoint: Vector3 | null = null;
-
-    const emitRipples = (point: Vector3 | null) => {
-      if (!point || runtime.reducedMotion) {
-        lastRipplePoint = null;
-        return;
-      }
-
-      // Sample by distance so a quick sweep leaves a continuous wake.
-      const start = lastRipplePoint ?? point;
-      const distance = start.distanceTo(point);
-      if (lastRipplePoint && distance < RIPPLE_SPACING) return;
-      const steps = Math.min(RIPPLE_COUNT, Math.max(1, Math.floor(distance / RIPPLE_SPACING)));
-      for (let step = 1; step <= steps; step++) {
-        const t = step / steps;
-        ripples[nextRipple]!.set(
-          start.x + (point.x - start.x) * t,
-          start.y + (point.y - start.y) * t,
-          start.z + (point.z - start.z) * t,
-          waterTime,
-        );
-        nextRipple = (nextRipple + 1) % RIPPLE_COUNT;
-      }
-      lastRipplePoint = point;
-    };
-
-    const lensCenter = new Vector2();
-    const lensTarget = new Vector2();
-    let lensOpacity = 0;
-    const baseUniforms = (reflectionMaterial: boolean) => ({
-      uMedia: { value: fallbackTexture as Texture },
-      uTitle: { value: fallbackTexture as Texture },
-      uImageAspect: { value: panelAspect },
-      uPanelAspect: { value: panelAspect },
-      uIsReflection: { value: reflectionMaterial ? 1 : 0 },
-      uReflectionStrength: { value: reflectionStrength },
-      uTitleOpacity: { value: 1 },
-      uHoverGlow: { value: 0 },
-      uLensCenter: { value: lensCenter },
-      uLensRadius: { value: 1 },
-      uLensOpacity: { value: 0 },
-      uTime: { value: 0 },
-      uPointer: { value: new Vector2() },
-      uRipples: { value: ripples },
-      uReflectionTint: {
-        value: isDark
-          ? new Vector3(0.039, 0.039, 0.039)
-          : new Vector3(1, 1, 1),
-      },
-    });
-
-    for (let panelIndex = 0; panelIndex < count; panelIndex += 1) {
-      const itemIndex = panelIndex % visibleItems.length;
-
+    const fluidTexture = { value: fluid?.texture ?? placeholder };
+    const panels = Array.from({ length: count }, (_, index) => {
+      const hover = { value: 0 };
+      const uniforms = { ...assets[index % length]!.uniforms, uHover: hover };
       const material = new ShaderMaterial({
-        uniforms: {
-          ...baseUniforms(false),
-          uTitle: { value: titleTextures[itemIndex]! },
-        },
+        uniforms,
         vertexShader,
         fragmentShader,
         side: DoubleSide,
-        transparent: true,
-        depthTest: true,
-        depthWrite: true,
       });
-
       const mesh = new Mesh(geometry, material);
-      mesh.rotation.y = panelIndex * slot;
-      mesh.userData.panelIndex = panelIndex;
-      mesh.userData.itemIndex = itemIndex;
+      mesh.rotation.y = index * slot;
+      mesh.userData.index = index;
       ring.add(mesh);
-      panelMeshes.push(mesh);
 
-      let reflectionMaterial: ShaderMaterial | null = null;
-      if (reflectionGroup && reflectionGeometry) {
-        reflectionMaterial = new ShaderMaterial({
+      let mirror: Mesh<PlaneGeometry, ShaderMaterial> | undefined;
+      if (reflection) {
+        const water = new ShaderMaterial({
           uniforms: {
-            ...baseUniforms(true),
-            uTitle: { value: titleTextures[itemIndex]! },
+            ...uniforms,
+            uStrength: { value: clamp(reflectionStrength, 0, 1) },
+            uFluid: fluidTexture,
+            uViewport: { value: viewport },
           },
           vertexShader,
           fragmentShader,
-          side: DoubleSide,
+          defines: { WATER: 1 },
           transparent: true,
-          depthTest: true,
           depthWrite: false,
         });
-        const reflectionMesh = new Mesh(reflectionGeometry, reflectionMaterial);
-        reflectionMesh.rotation.y = panelIndex * slot;
-        reflectionGroup.add(reflectionMesh);
+        mirror = new Mesh(geometry, water);
+        mirror.scale.y = -1;
+        mirror.position.y = -height - REFLECTION_GAP;
+        mirror.rotation.y = mesh.rotation.y;
+        ring.add(mirror);
       }
-
-      panels.push({ itemIndex, panelIndex, material, reflectionMaterial });
-    }
-
-    const applyMedia = () => {
-      panels.forEach((panel) => {
-        const image = imageTextures[panel.itemIndex];
-        const media = image ?? fallbackTexture;
-        const aspect =
-          media === fallbackTexture ? panelAspect : imageAspect(media);
-        panel.material.uniforms.uMedia!.value = media;
-        panel.material.uniforms.uImageAspect!.value = aspect;
-        if (panel.reflectionMaterial) {
-          panel.reflectionMaterial.uniforms.uMedia!.value = media;
-          panel.reflectionMaterial.uniforms.uImageAspect!.value = aspect;
-        }
-      });
-    };
-
-    const runtime: Runtime = {
-      renderer,
-      scene,
-      camera,
-      ring,
-      reflection: reflectionGroup,
-      panelMeshes,
-      panels,
-      titleTextures,
-      imageTextures,
-      fallbackTexture,
-      targetPosition: initialSlide,
-      displayPosition: initialSlide,
-      velocity: 0,
-      momentum: false,
-      dragging: false,
-      focused: false,
-      visible: true,
-      reducedMotion: false,
-      hoveredPanel: null,
-      pointer: new Vector2(),
-      smoothing: 8.5,
-      disposed: false,
-      setSlide: () => undefined,
-    };
-
-    let imagesRequested = false;
-
-    const ensureImages = () => {
-      if (imagesRequested) return;
-      imagesRequested = true;
-      visibleItems.forEach((item, itemIndex) => {
-        loader
-          .loadAsync(item.src)
-          .then((texture) => {
-            if (runtime.disposed) {
-              texture.dispose();
-              return;
-            }
-            applyImageSettings(texture, renderer);
-            imageTextures[itemIndex] = texture;
-            applyMedia();
-          })
-          .catch(() => undefined);
-      });
-    };
-
-
-    ensureImages();
+      return { hover, mesh, mirror };
+    });
 
     const resize = () => {
       const width = Math.max(stage.clientWidth, 1);
-      const heightPx = Math.max(stage.clientHeight, 1);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
-      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(heightPx * dpr)) {
-        renderer.setSize(width, heightPx, false);
-      }
-
-      const galleryWidth = Math.min(
-        width * GALLERY_WIDTH_RATIO,
-        heightPx * GALLERY_WIDTH_BY_HEIGHT,
+      const pixels = Math.max(stage.clientHeight, 1);
+      // Supersample toward a 4K back buffer: the curved panels and fine
+      // titles shimmer at the native ratio of most displays.
+      const dpr = clamp(
+        Math.max(window.devicePixelRatio || 1, 3840 / Math.max(width, pixels)),
+        0.5,
+        Math.min(3, Math.sqrt(PIXEL_BUDGET / (width * pixels))),
       );
-      const tanHalfFov = Math.tan((CAMERA_FOV * Math.PI) / 360);
-      const halfWidth = panelArcWidth / 2;
-      const halfHeight = height / 2;
-      const projectedPoint = new Vector3();
-
-      const frontExtent = () => {
-        let min = Number.POSITIVE_INFINITY;
-        let max = Number.NEGATIVE_INFINITY;
-        const front = runtime.displayPosition;
-        for (let panelIndex = 0; panelIndex < count; panelIndex += 1) {
-          let angle = panelIndex * slot - front * slot;
-          angle = ((angle + Math.PI) % TAU + TAU) % TAU - Math.PI;
-          if (Math.abs(angle) > slot * 1.7) continue;
-          const sin = Math.sin(angle);
-          const cos = Math.cos(angle);
-          for (const side of [-halfWidth, halfWidth]) {
-            for (const vertical of [-halfHeight, halfHeight]) {
-              projectedPoint
-                .set(
-                  BASE_RADIUS * sin + cos * side,
-                  vertical,
-                  BASE_RADIUS * cos - sin * side,
-                )
-                .project(camera);
-              if (projectedPoint.z < -1 || projectedPoint.z > 1) continue;
-              min = Math.min(min, projectedPoint.x);
-              max = Math.max(max, projectedPoint.x);
-            }
-          }
-        }
-        return max > min ? ((max - min) / 2) * width : 0;
-      };
-
-      camera.aspect = width / heightPx;
-      camera.fov = CAMERA_FOV;
-      let distance = clamp(heightPx / (2 * tanHalfFov * 2.2), 1.2, 40);
-      for (let iteration = 0; iteration < 4; iteration += 1) {
-        camera.position.set(0, viewOffset, BASE_RADIUS + distance);
-        camera.lookAt(0, LOOK_AT_Y, BASE_RADIUS);
-        camera.updateProjectionMatrix();
-        camera.updateMatrixWorld();
-        const extent = frontExtent();
-        if (extent <= 0) break;
-        const next = clamp(
-          distance * (extent / Math.max(galleryWidth, 1)),
-          1.2,
-          60,
-        );
-        if (Math.abs(next - distance) < 0.01) {
-          distance = next;
-          break;
-        }
-        distance = next;
-      }
-      camera.position.set(0, viewOffset, BASE_RADIUS + distance);
-      camera.lookAt(0, LOOK_AT_Y, BASE_RADIUS);
+      if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+      renderer.setSize(width, pixels, false);
+      renderer.getDrawingBufferSize(viewport);
+      // Fit the two tangents of the cylinder. Using panel corners causes
+      // the projection to change with rotation during a resize.
+      const tangent =
+        BASE_RADIUS / Math.sqrt(CAMERA_DISTANCE ** 2 - BASE_RADIUS ** 2);
+      camera.aspect = width / pixels;
+      if (mist) mist.aspect.value = camera.aspect;
+      // In tall frames, let the ring run off the sides instead of shrinking
+      // it to fit, while keeping the front panel inside the frame.
+      const framing = Math.max(
+        camera.aspect,
+        Math.min(1.35, camera.aspect * 1.8),
+      );
+      const halfFov = Math.max(tangent / (0.81 * framing), height / 1.72);
+      camera.fov = (360 / Math.PI) * Math.atan(halfFov);
       camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
-
-      panels.forEach((panel) => {
-        panel.material.uniforms.uTitleOpacity!.value = 1;
-        if (panel.reflectionMaterial) {
-          panel.reflectionMaterial.uniforms.uTitleOpacity!.value = 1;
-        }
-      });
     };
     resize();
-
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(stage);
 
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const syncMotion = () => {
-      runtime.reducedMotion = motionQuery.matches;
-      if (runtime.reducedMotion) {
-        lastRipplePoint = null;
-        for (const ripple of ripples) ripple.w = -RIPPLE_LIFETIME;
-      }
-    };
-    syncMotion();
-    motionQuery.addEventListener("change", syncMotion);
-
-    runtime.setSlide = (index: number) => {
-      runtime.targetPosition = index;
-      runtime.momentum = false;
-      runtime.velocity = 0;
-    };
-    runtimeRef.current = runtime;
-
-    const hoverMeshes = [...panelMeshes, ...(reflectionGroup?.children ?? [])];
-    let reflectionPoint: Vector3 | null = null;
-    const raycaster = new Raycaster();
-    const pointerNdc = new Vector2();
+    let target = initialSlide;
+    let position = target;
+    let lastInput = -Infinity;
+    let dragging = false;
     let pointerInside = false;
-    const intersectAt = (clientX: number, clientY: number) => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return null;
-      pointerNdc.set(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1,
-      );
-      return hitAtPointer();
-    };
+    const pointer = new Vector2();
+    const raycaster = new Raycaster();
+    const normal = new Vector3();
+    const forward = new Vector3(0, 0, 1);
+    const direction = new Vector3();
     const hitAtPointer = () => {
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(hoverMeshes, false);
-      const hit = hits[0];
-      if (!hit) return null;
-      if (hit.object.parent === reflectionGroup) {
-        return (hit.uv?.y ?? 1) < 0.88 ? { point: hit.point, panelIndex: null } : null;
-      }
-      const panelIndex = hit.object.userData.panelIndex as number | undefined;
-      const itemIndex = hit.object.userData.itemIndex as number | undefined;
-      if (typeof panelIndex !== "number" || typeof itemIndex !== "number") {
-        return null;
-      }
-      return {
-        panelIndex,
-        item: visibleItems[itemIndex]!,
-        point: hit.point.clone(),
-      };
+      camera.updateMatrixWorld();
+      ring.updateMatrixWorld();
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(ring.children, false)[0];
+      if (!hit?.face) return null;
+      normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+      direction.subVectors(camera.position, hit.point).normalize();
+      return normal.dot(direction) > 0.08 ? hit : null;
     };
 
-    let activePointerId: number | null = null;
-    let lastX = 0;
-    let lastMoveTime = performance.now();
-    let startX = 0;
-    let startTime = 0;
-    let moved = 0;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!settingsRef.current.interactive || event.button !== 0) return;
-      if (!settingsRef.current.dragRotation || activePointerId !== null) return;
-      event.preventDefault();
-      activePointerId = event.pointerId;
-      runtime.dragging = true;
-      runtime.momentum = false;
-      runtime.velocity = 0;
-      runtime.hoveredPanel = null;
-      reflectionPoint = null;
-      runtime.pointer.set(0, 0);
-      lastX = event.clientX;
-      startX = event.clientX;
-      startTime = performance.now();
-      lastMoveTime = startTime;
-      moved = 0;
-      canvas.style.cursor = "grabbing";
-      canvas.setPointerCapture(event.pointerId);
+    const focusPanel = (index: number, period: number) => {
+      target = index + Math.round((position - index) / period) * period;
+    };
+    const open = (index: number) => {
+      const item = visibleItems[((index % length) + length) % length]!;
+      if (!item.href) focusPanel(index, count);
+      else if (item.newTab)
+        window.open(item.href, "_blank", "noopener,noreferrer");
+      else window.location.assign(item.href);
+    };
+    navigate.current = (key) => {
+      lastInput = performance.now();
+      if (typeof key === "number") focusPanel(key, length);
+      else if (key === "Enter") open(Math.round(position));
+      else if (key === "Home") focusPanel(0, length);
+      else if (key === "End") focusPanel(length - 1, length);
+      else target = Math.round(target) + (key === "ArrowRight" ? 1 : -1);
     };
 
-    const handlePointerMove = (event: PointerEvent) => {
-      if (!settingsRef.current.interactive) return;
-
-      const hit = intersectAt(event.clientX, event.clientY);
-      reflectionPoint = hit?.panelIndex === null ? hit.point : null;
-      emitRipples(reflectionPoint);
-
-      if (runtime.dragging && event.pointerId === activePointerId) {
-        const now = performance.now();
-        const deltaX = event.clientX - lastX;
-        const deltaTime = Math.max((now - lastMoveTime) / 1000, 1 / 240);
-        lastX = event.clientX;
-        lastMoveTime = now;
-        moved = Math.max(moved, Math.abs(event.clientX - startX));
-        const rect = canvas.getBoundingClientRect();
-        const movedPanels = -(deltaX / Math.max(rect.width, 1)) * 4.5;
-        runtime.targetPosition += movedPanels;
-        runtime.velocity = clamp(
-          runtime.velocity * 0.7 + (movedPanels / deltaTime) * 0.3,
-          -16,
-          16,
+    let lastStir: { x: number; y: number } | null = null;
+    const stir = (event: PointerEvent) => {
+      if (!fluid || motion.matches) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      if (lastStir) {
+        // Pixels moved per event, scaled to grid cells per second.
+        const scale = (FLUID_SIZE * 110) / rect.width;
+        fluid.push(
+          x / rect.width,
+          1 - y / rect.height,
+          (x - lastStir.x) * scale,
+          (lastStir.y - y) * scale,
+          rect.width / rect.height,
         );
-        return;
       }
-
-      pointerInside = true;
-      runtime.hoveredPanel = hit?.panelIndex ?? null;
-      runtime.pointer.copy(pointerNdc);
+      lastStir = { x, y };
     };
 
-    const finishPointer = (event: PointerEvent, cancelled: boolean) => {
-      if (activePointerId === null || event.pointerId !== activePointerId) return;
-      if (canvas.hasPointerCapture(activePointerId)) {
-        canvas.releasePointerCapture(activePointerId);
-      }
-      activePointerId = null;
-      runtime.dragging = false;
-      const isClick =
-        !cancelled && moved < 6 && performance.now() - startTime < 350;
-      if (isClick) {
-        const hit = intersectAt(event.clientX, event.clientY);
-        if (hit?.panelIndex != null && hit.item.href) {
-          if (hit.item.newTab) {
-            window.open(hit.item.href, "_blank", "noopener,noreferrer");
-          } else {
-            window.location.href = hit.item.href;
-          }
-        }
-      } else if (Math.abs(runtime.velocity) > 1e-4) {
-        runtime.momentum = true;
-      } else {
-        runtime.velocity = 0;
-      }
-      if (cancelled) {
-        handlePointerLeave();
-      } else {
-        handlePointerMove(event);
-      }
+    let activeId: number | null = null;
+    let velocity = 0;
+    let previousX = 0;
+    let previousY = 0;
+    let travel = 0;
+    let lastMove = 0;
+    const trackPointer = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.set(
+        (2 * (event.clientX - rect.left)) / rect.width - 1,
+        1 - (2 * (event.clientY - rect.top)) / rect.height,
+      );
+      pointerInside =
+        event.pointerType !== "touch" &&
+        Math.abs(pointer.x) <= 1 &&
+        Math.abs(pointer.y) <= 1;
     };
-
-    const handlePointerUp = (event: PointerEvent) => finishPointer(event, false);
-    const handlePointerCancel = (event: PointerEvent) => finishPointer(event, true);
-
-    const handlePointerLeave = () => {
-      pointerInside = false;
-      if (runtime.dragging) return;
-      runtime.hoveredPanel = null;
-      reflectionPoint = null;
-      lastRipplePoint = null;
-      runtime.pointer.set(0, 0);
-      canvas.style.cursor = "grab";
-    };
-
-    const handleWheel = (event: WheelEvent) => {
-      if (!settingsRef.current.interactive || !settingsRef.current.wheelRotation) {
-        return;
-      }
-      if (event.ctrlKey || event.metaKey) return;
+    const down = (event: PointerEvent) => {
+      if (activeId !== null || event.button !== 0) return;
       event.preventDefault();
-      const delta = clamp(event.deltaY, -240, 240);
-      runtime.targetPosition += delta * 0.0022;
-      runtime.momentum = false;
-      runtime.velocity = 0;
+      trackPointer(event);
+      activeId = event.pointerId;
+      previousX = event.clientX;
+      previousY = event.clientY;
+      lastInput = lastMove = performance.now();
+      velocity = travel = 0;
+      dragging = settings.current.dragRotation;
+      canvas.setPointerCapture(activeId);
     };
-
-    if (settingsRef.current.interactive) {
-      canvas.addEventListener("pointerdown", handlePointerDown);
-      canvas.addEventListener("pointerenter", handlePointerMove);
-      canvas.addEventListener("pointermove", handlePointerMove);
-      canvas.addEventListener("pointerup", handlePointerUp);
-      canvas.addEventListener("pointercancel", handlePointerCancel);
-      canvas.addEventListener("pointerleave", handlePointerLeave);
-      canvas.addEventListener("wheel", handleWheel, { passive: false });
+    const move = (event: PointerEvent) => {
+      if (activeId !== null && activeId !== event.pointerId) return;
+      trackPointer(event);
+      stir(event);
+      if (activeId === null) return;
+      const dx = event.clientX - previousX;
+      travel += Math.hypot(dx, event.clientY - previousY);
+      previousX = event.clientX;
+      previousY = event.clientY;
+      if (!dragging) return;
+      const now = performance.now();
+      const change = (-dx * 4.5) / canvas.clientWidth;
+      target += change;
+      velocity =
+        velocity * 0.55 +
+        (0.45 * change) / Math.max((now - lastMove) / 1000, 0.008);
+      lastMove = now;
+    };
+    const leave = () => {
+      pointerInside = false;
+      pointer.set(0, 0);
+      lastStir = null;
+    };
+    const release = (event: PointerEvent) => {
+      if (activeId !== event.pointerId) return;
+      canvas.releasePointerCapture(activeId);
+      activeId = null;
+      lastInput = performance.now();
+      dragging = false;
+      if (event.type === "pointercancel") return leave();
+      trackPointer(event);
+      if (travel <= 6) {
+        const index = hitAtPointer()?.object.userData.index;
+        if (index != null) open(index);
+      } else if (!motion.matches && lastInput - lastMove < 100) {
+        target += clamp(velocity * 0.24, -1.6, 1.6);
+      }
+      if (!pointerInside) leave();
+    };
+    const wheel = (event: WheelEvent) => {
+      if (!settings.current.wheelRotation || event.ctrlKey || event.metaKey)
+        return;
+      event.preventDefault();
+      const unit =
+        event.deltaMode === 1
+          ? 16
+          : event.deltaMode === 2
+            ? canvas.clientHeight
+            : 1;
+      const delta =
+        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+          ? event.deltaX
+          : event.deltaY;
+      target += clamp(delta * unit, -240, 240) * 0.0022;
+      lastInput = performance.now();
+    };
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    if (interactive) {
+      canvas.addEventListener("pointerdown", down, { signal });
+      canvas.addEventListener("pointermove", move, { signal });
+      canvas.addEventListener("pointerenter", move, { signal });
+      canvas.addEventListener("pointerleave", leave, { signal });
+      canvas.addEventListener("pointerup", release, { signal });
+      canvas.addEventListener("pointercancel", release, { signal });
+      canvas.addEventListener("wheel", wheel, { passive: false, signal });
     }
 
-    // Fullscreen preview transitions can report a clipped intersection while
-    // the stage is still on screen. Check its actual bounds before suspending.
-    const updateVisibility = () => {
-      const rect = stage.getBoundingClientRect();
-      runtime.visible = !document.hidden &&
-        rect.width > 0 && rect.height > 0 &&
-        rect.bottom > 0 && rect.right > 0 &&
-        rect.top < window.innerHeight && rect.left < window.innerWidth;
-    };
-    const intersectionObserver = new IntersectionObserver(updateVisibility);
-    intersectionObserver.observe(stage);
-    document.addEventListener("visibilitychange", updateVisibility);
-
-    let nextVisibilityCheck = 0;
     let frameId = 0;
-    let lastTime = performance.now();
-
-    const easedPointer = new Vector2();
-
+    let previous = performance.now();
+    let hovered = false;
     const frame = (now: number) => {
-      frameId = requestAnimationFrame(frame);
-      if (!runtime.visible && !document.hidden && now >= nextVisibilityCheck) {
-        updateVisibility();
-        nextVisibilityCheck = now + 250;
-      }
-      if (!runtime.visible || document.hidden) {
-        lastTime = now;
-        return;
-      }
+      const options = settings.current;
+      const reduced = motion.matches;
+      const dt = clamp((now - previous) / 1000, 0, 0.05);
+      previous = now;
+      const ease = (rate: number) => (reduced ? 1 : 1 - Math.exp(-dt * rate));
 
-      const delta = clamp((now - lastTime) / 1000, 0, 0.05);
-      lastTime = now;
-      const settings = settingsRef.current;
-
-      if (runtime.dragging) {
-        runtime.smoothing += (16 - runtime.smoothing) * (1 - Math.exp(-delta * 12));
-      } else {
-        runtime.smoothing += (8.5 - runtime.smoothing) * (1 - Math.exp(-delta * 12));
-      }
-
-      if (!runtime.dragging && runtime.momentum) {
-        runtime.targetPosition += runtime.velocity * delta;
-        runtime.velocity *= Math.pow(0.94, delta * 60);
-        if (Math.abs(runtime.velocity) < 1e-4) {
-          runtime.velocity = 0;
-          runtime.momentum = false;
-        }
-      } else if (
-        settings.autoRotate &&
-        !runtime.reducedMotion &&
-        !runtime.focused &&
-        !(settings.pauseOnHover && (runtime.hoveredPanel !== null || reflectionPoint))
+      if (
+        options.autoRotate &&
+        !reduced &&
+        activeId === null &&
+        !(hovered && options.pauseOnHover) &&
+        !stage.contains(document.activeElement) &&
+        now - lastInput > 1100
       ) {
-        runtime.targetPosition += settings.autoRotateSpeed * delta;
+        target += options.autoRotateSpeed * dt;
       }
-
-      const ease = 1 - Math.exp(-delta * runtime.smoothing);
-      const movement = (runtime.targetPosition - runtime.displayPosition) * ease;
-      runtime.displayPosition += movement;
-      ring.rotation.y = -runtime.displayPosition * slot;
-      if (reflectionGroup) reflectionGroup.rotation.y = -runtime.displayPosition * slot;
-
-      // Wheel, momentum, and keyboard navigation can move a different card under a still pointer.
-      if (pointerInside && !runtime.dragging && Math.abs(movement) > 0.00001) {
-        ring.updateMatrixWorld();
-        reflectionGroup?.updateMatrixWorld();
-        const hit = hitAtPointer();
-        runtime.hoveredPanel = hit?.panelIndex ?? null;
-        reflectionPoint = hit?.panelIndex === null ? hit.point : null;
+      position += (target - position) * ease(dragging ? 16 : 8.5);
+      ring.rotation.y = -position * slot;
+      const shift = pointerInside && !reduced ? 1 : 0;
+      camera.position.x +=
+        (pointer.x * 0.1 * shift - camera.position.x) * ease(3.5);
+      camera.position.y +=
+        (viewOffset - pointer.y * 0.13 * shift - camera.position.y) * ease(3.5);
+      camera.lookAt(0, 0, BASE_RADIUS);
+      const hit = pointerInside && !dragging ? hitAtPointer() : null;
+      const index: number | undefined = hit?.object.userData.index;
+      hovered = index != null;
+      if (fluid && !reduced) {
+        fluid.step(Math.max(dt, 1 / 240));
+        fluidTexture.value = fluid.texture;
       }
-      const hovered = settings.interactive && settings.lens && !runtime.dragging
-        ? runtime.hoveredPanel
-        : null;
-      const hoverEase = runtime.reducedMotion ? 1 : 1 - Math.exp(-delta * 14);
-      const releaseEase = runtime.reducedMotion ? 1 : 1 - Math.exp(-delta * 10);
-
-      if (hovered !== null) {
-        lensTarget.set(
-          (runtime.pointer.x + 1) * canvas.width * 0.5,
-          (runtime.pointer.y + 1) * canvas.height * 0.5,
-        );
-        if (lensOpacity < 0.01 || runtime.reducedMotion) lensCenter.copy(lensTarget);
-        lensCenter.lerp(lensTarget, 1 - Math.exp(-delta * 30));
-      }
-      const lensEase = hovered === null ? releaseEase : hoverEase;
-      lensOpacity += ((hovered === null ? 0 : 1) - lensOpacity) * lensEase;
-      const radius = Math.min(canvas.width * 0.033, canvas.height * 0.057);
-      easedPointer.lerp(runtime.pointer, hoverEase);
-      if (!runtime.reducedMotion) waterTime += delta;
-      const waterHit = settings.interactive && !runtime.dragging ? reflectionPoint : null;
-      panels.forEach((panel) => {
-        const active = panel.panelIndex === hovered;
-        const glow = panel.material.uniforms.uHoverGlow!;
-        panel.material.uniforms.uLensOpacity!.value = lensOpacity;
-        panel.material.uniforms.uLensRadius!.value = radius * (0.55 + 0.45 * lensOpacity);
-        glow.value += ((active ? 1 : 0) - glow.value) * (active ? hoverEase : releaseEase);
-        const titleOpacity = panel.material.uniforms.uTitleOpacity!;
-        titleOpacity.value = 1 - glow.value;
-        panel.material.uniforms.uPointer!.value.copy(easedPointer);
-
-        if (panel.reflectionMaterial) {
-          const uniforms = panel.reflectionMaterial.uniforms;
-          uniforms.uTitleOpacity!.value = titleOpacity.value;
-          uniforms.uTime!.value = waterTime;
+      if (mist && !reduced) mist.time.value += dt;
+      panels.forEach(({ hover }, i) => {
+        hover.value += (Number(index === i) - hover.value) * ease(7);
+      });
+      assets.forEach((asset, i) => {
+        let wanted = false;
+        if (options.playVideos && !reduced && visibleItems[i]!.video) {
+          for (let j = i; j < count; j += length) {
+            if (Math.cos((j - position) * slot) > 0.6) {
+              wanted = true;
+              break;
+            }
+          }
         }
+        asset.update(wanted);
       });
 
-      if (!runtime.dragging) {
-        const panel = runtime.hoveredPanel === null ? undefined : panels[runtime.hoveredPanel];
-        const hasLink = panel && visibleItems[panel.itemIndex]?.href;
-        canvas.style.cursor = hovered !== null
-          ? "none"
-          : hasLink
-            ? "pointer"
-            : panel || waterHit ? "grab" : "default";
+      const showLens = hovered && options.lens;
+      if (showLens && hit) {
+        glass.mesh.position.copy(hit.point).addScaledVector(normal, 0.028);
+        glass.mesh.quaternion.setFromUnitVectors(forward, normal);
       }
-
+      glass.opacity.value +=
+        (Number(showLens) - glass.opacity.value) * ease(14);
+      glass.mesh.visible = glass.opacity.value > 0.01;
+      glass.mesh.scale.setScalar(0.82 + glass.opacity.value * 0.15);
+      canvas.style.cursor = dragging
+        ? "grabbing"
+        : showLens
+          ? "none"
+          : index != null && visibleItems[index % length]?.href
+            ? "pointer"
+            : interactive && options.dragRotation
+              ? "grab"
+              : "default";
       renderer.render(scene, camera);
+      frameId = requestAnimationFrame(frame);
     };
-    frameId = requestAnimationFrame(frame);
+
+    const syncVisibility = () => {
+      cancelAnimationFrame(frameId);
+      if (visible && !document.hidden) {
+        previous = performance.now();
+        frameId = requestAnimationFrame(frame);
+      } else {
+        assets.forEach((asset) => asset.pause());
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = !!entry?.isIntersecting;
+      syncVisibility();
+    });
+    observer.observe(stage);
+    document.addEventListener("visibilitychange", syncVisibility, { signal });
+    motion.addEventListener(
+      "change",
+      () => {
+        lastStir = null;
+      },
+      { signal },
+    );
+    syncVisibility();
 
     return () => {
-      runtime.disposed = true;
+      disposed = true;
+      navigate.current = null;
       cancelAnimationFrame(frameId);
+      listeners.abort();
+      observer.disconnect();
       resizeObserver.disconnect();
-      intersectionObserver.disconnect();
-      document.removeEventListener("visibilitychange", updateVisibility);
-      motionQuery.removeEventListener("change", syncMotion);
-      canvas.removeEventListener("pointerdown", handlePointerDown);
-      canvas.removeEventListener("pointerenter", handlePointerMove);
-      canvas.removeEventListener("pointermove", handlePointerMove);
-      canvas.removeEventListener("pointerup", handlePointerUp);
-      canvas.removeEventListener("pointercancel", handlePointerCancel);
-      canvas.removeEventListener("pointerleave", handlePointerLeave);
-      canvas.removeEventListener("wheel", handleWheel);
-
-      imageTextures.forEach((texture) => texture?.dispose());
-      titleTextures.forEach((texture) => texture.dispose());
-      fallbackTexture.dispose();
-      geometry.dispose();
-      reflectionGeometry?.dispose();
-      panels.forEach((panel) => {
-        panel.material.dispose();
-        panel.reflectionMaterial?.dispose();
+      assets.forEach((asset) => asset.dispose());
+      panels.forEach(({ mesh, mirror }) => {
+        mesh.material.dispose();
+        mirror?.material.dispose();
       });
+      geometry.dispose();
+      placeholder.dispose();
+      glass.dispose();
+      fluid?.dispose();
+      mist?.dispose();
       renderer.dispose();
-      runtimeRef.current = null;
     };
   }, [
     visibleItems,
     panelHeight,
     titleSize,
+    titleFont,
+    backgroundColor,
     reflection,
     initialSlide,
     isDark,
@@ -1204,95 +1301,57 @@ export function ReflectionCarousel({
   ]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!keyboardNavigation || !interactive) return;
-    const runtime = runtimeRef.current;
-    if (!runtime) return;
-    let direction = 0;
-    if (event.key === "ArrowRight") direction = 1;
-    else if (event.key === "ArrowLeft") direction = -1;
-    else if (event.key === "Home") {
-      runtime.setSlide(0);
-      event.preventDefault();
+    if (
+      !interactive ||
+      !keyboardNavigation ||
+      event.target !== event.currentTarget
+    )
       return;
-    } else if (event.key === "End") {
-      runtime.setSlide(Math.max(visibleItems.length - 1, 0));
-      event.preventDefault();
+    if (
+      !["ArrowLeft", "ArrowRight", "Home", "End", "Enter"].includes(event.key)
+    )
       return;
-    } else {
-      return;
-    }
     event.preventDefault();
-    runtime.targetPosition += direction;
-    runtime.momentum = false;
-    runtime.velocity = 0;
-  };
-
-  const hiddenStyle: CSSProperties = {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    padding: 0,
-    margin: -1,
-    overflow: "hidden",
-    clip: "rect(0, 0, 0, 0)",
-    whiteSpace: "nowrap",
-    border: 0,
+    navigate.current?.(event.key);
   };
 
   return (
     <div
       ref={stageRef}
       className={cn(
-        "relative isolate h-full w-full overflow-hidden text-foreground",
+        "relative isolate h-full w-full overflow-hidden text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
         className,
       )}
-      style={{ backgroundColor: backgroundColor ?? "var(--background)" }}
+      style={{ backgroundColor: backgroundColor ?? (isDark ? "#000" : "#fff") }}
       role="region"
       aria-roledescription="carousel"
       aria-label={ariaLabel}
-      tabIndex={interactive ? 0 : undefined}
+      tabIndex={interactive && keyboardNavigation ? 0 : undefined}
       onKeyDown={handleKeyDown}
-      onFocus={() => {
-        const runtime = runtimeRef.current;
-        if (runtime) runtime.focused = true;
-      }}
-      onBlur={() => {
-        const runtime = runtimeRef.current;
-        if (runtime) runtime.focused = false;
-      }}
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          background: isDark
-            ? "radial-gradient(120% 85% at 50% 54%, rgba(30, 39, 41, 0.18) 0%, rgba(2, 3, 3, 0) 48%, rgba(0, 0, 0, 0.55) 100%)"
-            : "radial-gradient(120% 85% at 50% 54%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, 0.12) 100%)",
-        }}
-      />
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="absolute inset-0 z-10 block h-full w-full transition-opacity duration-500"
+        className="absolute inset-0 block h-full w-full"
         style={{
-          touchAction: interactive ? "none" : "auto",
-          cursor: interactive ? "grab" : "default",
+          touchAction: interactive && dragRotation ? "pan-y" : "auto",
           pointerEvents: interactive ? "auto" : "none",
         }}
       />
-      <ul style={hiddenStyle}>
+      <ul className="sr-only">
         {visibleItems.map((item, index) => (
           <li key={`${item.src}-${index}`}>
-            {item.href ? (
+            {item.href && interactive ? (
               <a
                 href={item.href}
                 target={item.newTab ? "_blank" : undefined}
                 rel={item.newTab ? "noopener noreferrer" : undefined}
+                onFocus={() => navigate.current?.(index)}
               >
-                {item.title}
+                {item.title ? `${item.title} — ${item.alt}` : item.alt}
               </a>
             ) : (
-              item.title
+              <>{item.title ? `${item.title} — ${item.alt}` : item.alt}</>
             )}
           </li>
         ))}

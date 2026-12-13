@@ -36,10 +36,12 @@ export const components: Record<string, ComponentMetadata> = {
   "3d-reflection-carousel": {
     title: "3D Reflection Carousel",
     description:
-      "A theme-aware curved gallery of editorial image panels floating over a living water reflection. Drag, wheel, or arrow through the ring while a glass lens refracts the panel under the cursor.",
+      "A curved gallery of images and looping videos reflected in water. Drag to rotate, hover to reveal the media, or click a panel to bring it forward.",
     category: "Components",
     slug: "3d-reflection-carousel",
     addedAt: "2026-12-08",
+    previewVideo:
+      "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/component-animations/3dreflectioncarousel.webm",
   },
   "heatmap-logo": {
     title: "Heatmap Logo",
@@ -326,8 +328,7 @@ export const components: Record<string, ComponentMetadata> = {
     category: "Components",
     slug: "spiral-3d-slider",
     addedAt: "2026-08-08",
-    previewVideo:
-      "/preview-videos/component-animations/spiral3dslider.webm",
+    previewVideo: "/preview-videos/component-animations/spiral3dslider.webm",
     previewImage: "/images/spiral-3d-slider/catalog-preview.jpg",
   },
   "newsletter-bookshelf": {
@@ -447,7 +448,8 @@ export const components: Record<string, ComponentMetadata> = {
   // Visual Effects
   "ascii-effect": {
     title: "ASCII Effect",
-    description: "Render images as responsive ASCII artwork with image, flow, and glitch variations.",
+    description:
+      "Render images as responsive ASCII artwork with image, flow, and glitch variations.",
     category: "Visual Effects",
     slug: "ascii-effect",
     addedAt: "2026-07-21",

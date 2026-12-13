@@ -24,7 +24,7 @@ from pathlib import Path
 # EDIT THESE VARIABLES FOR EACH UPLOAD
 # ===========================================================================
 VIDEO_FILENAME = "result.mp4"
-COMPONENT_SLUG = "heatmap-logo"
+COMPONENT_SLUG = "3d-reflection-carousel"
 # ===========================================================================
 
 # ---------------------------------------------------------------------------
