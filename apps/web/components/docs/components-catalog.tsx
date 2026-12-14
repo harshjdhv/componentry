@@ -22,14 +22,14 @@ export function ComponentsCatalog() {
     .filter(g => g.items.length > 0)
 
   return (
-        <div className="w-full text-zinc-900 dark:text-zinc-100">
+        <div className="w-full text-zinc-900 dark:text-docs-text">
 
         {/* ── Hero ── */}
         <header className="mb-12">
-          <h1 className="text-[28px] font-medium leading-[1.1] tracking-[-0.035em] text-zinc-900 sm:text-[32px] dark:text-zinc-50">
+          <h1 className="text-[28px] font-medium leading-[1.1] tracking-[-0.035em] text-zinc-900 sm:text-[32px] dark:text-docs-text">
             Components
           </h1>
-          <p className="mt-3 max-w-xl text-pretty text-[15.5px] leading-7 text-zinc-500 dark:text-zinc-400">
+          <p className="mt-3 max-w-xl text-pretty text-[15.5px] leading-7 text-zinc-500 dark:text-docs-text-secondary">
             All {allComponents.length} components. Hover a card to see it move, then open it for the code.
           </p>
         </header>
@@ -39,7 +39,7 @@ export function ComponentsCatalog() {
         {featured.length > 0 && (
           <section id="featured" data-section-title="Featured" className="mb-20 scroll-mt-24">
             <div className="mb-6 flex items-center justify-between gap-4">
-              <h2 className="text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-zinc-50">
+              <h2 className="text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-docs-text">
                 Featured
               </h2>
             </div>
@@ -62,7 +62,7 @@ export function ComponentsCatalog() {
             return (
               <section key={category} id={category.toLowerCase().replace(/\s+/g, '-')} data-section-title={category} className="scroll-mt-24">
                 <div className="mb-6 flex items-center justify-between gap-4">
-                  <h2 className="text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-zinc-50">
+                  <h2 className="text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-docs-text">
                     {category}
                   </h2>
                 </div>

@@ -13,7 +13,7 @@ function GuideLink({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="font-medium text-zinc-800 underline decoration-zinc-300 underline-offset-[5px] transition-colors hover:decoration-zinc-500 dark:text-zinc-100 dark:decoration-white/25 dark:hover:decoration-white/55"
+      className="font-medium text-zinc-800 underline decoration-zinc-300 underline-offset-[5px] transition-colors hover:decoration-zinc-500 dark:text-docs-text dark:decoration-white/25 dark:hover:decoration-white/55"
     >
       {children}
     </a>
@@ -47,7 +47,7 @@ export function ComponentGuidance({ slug }: { slug: string }) {
     if (!credit) return null
     return (
       <Section title={guide.heading ?? "Inspired by"}>
-        <p className="text-pretty text-[15px] leading-7 text-zinc-500 dark:text-zinc-400">
+        <p className="text-pretty text-[15px] leading-7 text-zinc-500 dark:text-docs-text-secondary">
           <GuideCopy
             body={credit.body}
             href={credit.href}

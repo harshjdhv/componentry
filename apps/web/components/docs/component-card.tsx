@@ -238,7 +238,7 @@ export function ComponentCard({
           <div className="flex items-center justify-between gap-2">
             <h3
               className={cn(
-                "font-medium tracking-[-0.01em] text-zinc-900 dark:text-zinc-100",
+                "font-medium tracking-[-0.01em] text-zinc-900 dark:text-docs-text",
                 compact ? "text-[13.5px] leading-5" : "text-[14.5px] leading-5",
               )}
             >
@@ -252,7 +252,7 @@ export function ComponentCard({
           </div>
           <p
             className={cn(
-              "line-clamp-1 leading-5 tracking-[-0.01em] text-zinc-500 dark:text-zinc-400",
+              "line-clamp-1 leading-5 tracking-[-0.01em] text-zinc-500 dark:text-docs-text-secondary",
               compact ? "text-[12.5px]" : "text-[13px]",
             )}
           >

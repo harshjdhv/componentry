@@ -32,10 +32,10 @@ interface DocsInsetInstallProps {
 function Step({ n, title, children }: { n: number; title: string; children?: React.ReactNode }) {
   return (
     <li className="relative pl-9">
-      <span className="absolute top-0 left-0 flex size-6 items-center justify-center rounded-full bg-black/[0.05] text-[12px] font-medium tabular-nums text-zinc-600 dark:bg-white/[0.07] dark:text-zinc-300">
+      <span className="absolute top-0 left-0 flex size-6 items-center justify-center rounded-full bg-black/[0.05] text-[12px] font-medium tabular-nums text-zinc-600 dark:bg-white/[0.1] dark:text-docs-text-secondary">
         {n}
       </span>
-      <p className="pt-0.5 text-[14.5px] font-medium tracking-[-0.01em] text-zinc-900 dark:text-zinc-100">
+      <p className="pt-0.5 text-[14.5px] font-medium tracking-[-0.01em] text-zinc-900 dark:text-docs-text">
         {title}
       </p>
       {children && <div className="mt-3">{children}</div>}
@@ -60,9 +60,9 @@ function SourceBlock({ code, html, filename }: { code: string; html: string; fil
   const collapsible = height === null || height > SOURCE_PEEK + 40
 
   return (
-    <div className="overflow-hidden rounded-xl bg-zinc-100/70 dark:bg-white/[0.035]">
-      <div className="flex h-10 items-center justify-between border-b border-black/[0.05] pr-2 pl-4 dark:border-white/[0.05]">
-        <span className="font-mono text-[12px] text-zinc-500 dark:text-zinc-400">{filename}</span>
+    <div className="overflow-hidden rounded-xl bg-zinc-100/70 dark:bg-white/[0.05]">
+      <div className="flex h-10 items-center justify-between border-b border-black/[0.05] pr-2 pl-4 dark:border-white/[0.09]">
+        <span className="font-mono text-[12px] text-zinc-500 dark:text-docs-text-secondary">{filename}</span>
         <CopyButton code={code} absolute={false} />
       </div>
 
@@ -84,7 +84,7 @@ function SourceBlock({ code, html, filename }: { code: string; html: string; fil
             className={cn(
               "flex justify-center transition-[padding] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
               open
-                ? "border-t border-black/[0.05] py-2 dark:border-white/[0.05]"
+                ? "border-t border-black/[0.05] py-2 dark:border-white/[0.09]"
                 : "absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent via-[#f4f4f5]/80 to-[#f4f4f5] pt-16 pb-4 dark:via-[#161616]/80 dark:to-[#161616]"
             )}
           >
@@ -92,7 +92,7 @@ function SourceBlock({ code, html, filename }: { code: string; html: string; fil
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
-              className="h-8 rounded-lg bg-white px-3 text-[13px] font-medium text-zinc-800 shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.06)] transition-[scale] duration-150 ease-out active:scale-[0.96] dark:bg-[#1c1c1c] dark:text-zinc-100 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]"
+              className="h-8 rounded-lg bg-white px-3 text-[13px] font-medium text-zinc-800 shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.06)] transition-[scale] duration-150 ease-out active:scale-[0.96] dark:bg-[#1c1c1c] dark:text-docs-text dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]"
             >
               {open ? "Collapse" : "Expand"}
             </button>
@@ -127,7 +127,7 @@ export function DocsInsetInstall({
           <TabsTab
             key={value}
             value={value}
-            className="h-9 grow-0 rounded-none px-0 text-[14px] font-medium text-zinc-500 hover:text-zinc-800 data-active:text-zinc-950 sm:h-9 sm:text-[14px] dark:text-zinc-500 dark:hover:text-zinc-200 dark:data-active:text-zinc-50"
+            className="h-9 grow-0 rounded-none px-0 text-[14px] font-medium text-zinc-500 hover:text-zinc-800 data-active:text-zinc-950 sm:h-9 sm:text-[14px] dark:text-docs-text-muted dark:hover:text-docs-text dark:data-active:text-docs-text"
           >
             {value === "cli" ? "CLI" : "Manual"}
           </TabsTab>

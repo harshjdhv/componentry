@@ -55,12 +55,12 @@ export function PackageManagerCommand({
           code={code}
           eventName="component_install_command_copied"
           absolute={false}
-          className="size-8 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+          className="size-8 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.08]"
         />
       </div>
 
       <div className={cn(docsPanel, "px-4 py-3.5")}>
-        <pre className="no-scrollbar m-0 overflow-x-auto font-mono text-[13px] leading-5 whitespace-pre text-zinc-800 sm:text-sm dark:text-zinc-200">
+        <pre className="no-scrollbar m-0 overflow-x-auto font-mono text-[13px] leading-5 whitespace-pre text-zinc-800 sm:text-sm dark:text-docs-text">
           <code>{code}</code>
         </pre>
       </div>

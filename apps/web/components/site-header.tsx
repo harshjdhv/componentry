@@ -104,8 +104,8 @@ export function SiteHeader({ sidebarToggle, landingGutter, inset }: SiteHeaderPr
                                 className={cn(
                                     "inline-flex h-8 items-center px-1.5 transition-[color,opacity] duration-200 ease-out",
                                     item.active
-                                        ? "text-foreground"
-                                        : "text-foreground/55 hover:text-foreground/80"
+                                        ? "text-foreground dark:text-docs-text"
+                                        : "text-foreground/55 hover:text-foreground/80 dark:text-docs-text-muted dark:hover:text-docs-text"
                                 )}
                             >
                                 {item.label}

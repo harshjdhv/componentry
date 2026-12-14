@@ -25,7 +25,7 @@ export function CustomizePanel({
 }) {
   return (
     <div className={cn(docsShell, "cy-dial cy-dial-wide mt-3 hidden has-[[data-panel-row]]:block")}>
-      <div className="px-3 pt-1.5 pb-2 text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400">
+      <div className="px-3 pt-1.5 pb-2 text-[12.5px] font-medium text-zinc-500 dark:text-docs-text-muted">
         Customize
       </div>
       <div className={cn(docsPanel, "group/panel flex flex-col gap-4 p-3")}>
@@ -56,7 +56,7 @@ export function PanelRow({
     <div data-panel-row data-option-row={titleOnlyWithOptions ? undefined : ""} className="min-w-0">
       <div
         className={cn(
-          "mb-2 px-0.5 text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400",
+          "mb-2 px-0.5 text-[12.5px] font-medium text-zinc-500 dark:text-docs-text-muted",
           titleOnlyWithOptions && "hidden group-has-[[data-option-row]]/panel:block"
         )}
       >

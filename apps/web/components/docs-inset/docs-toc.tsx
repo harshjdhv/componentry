@@ -133,7 +133,7 @@ export function DocsToc({ className }: { className?: string }) {
   return (
     <nav aria-label="On this page" className={cn("text-sm", className)}>
       {/* Same label style as the left sidebar's group headings. */}
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">On this page</p>
+      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-docs-text-muted">On this page</p>
       <ul className="flex flex-col">
         {items.map((item) => {
           const active = item.id === activeId
@@ -147,8 +147,8 @@ export function DocsToc({ className }: { className?: string }) {
                   "block rounded-sm py-1.5 text-[14px] leading-[18px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-zinc-400",
                   item.depth >= 3 && "pl-3",
                   active
-                    ? "font-medium text-zinc-950 dark:text-white"
-                    : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-300/80 dark:hover:text-zinc-50"
+                    ? "font-medium text-zinc-950 dark:text-docs-text"
+                    : "text-zinc-600 hover:text-zinc-950 dark:text-docs-text-muted dark:hover:text-docs-text"
                 )}
               >
                 {item.title}

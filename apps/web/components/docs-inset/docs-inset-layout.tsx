@@ -88,10 +88,10 @@ export async function DocsInsetLayout({
       />
       <header className="mb-8">
         <div className="min-w-0 space-y-3">
-          <h1 className="text-balance text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-zinc-50">
+          <h1 className="text-balance text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-docs-text">
             {title}
           </h1>
-          <p className="max-w-xl text-pretty text-[15.5px] leading-7 text-zinc-500 dark:text-zinc-400">
+          <p className="max-w-xl text-pretty text-[15.5px] leading-7 text-zinc-500 dark:text-docs-text-secondary">
             {description}
           </p>
         </div>
@@ -110,7 +110,7 @@ export async function DocsInsetLayout({
           {preview}
         </DocsInsetPreview>
         {usageNote && (
-          <div className="mt-4 text-pretty text-[14px] leading-6 text-zinc-500 dark:text-zinc-400 [&_.text-muted-foreground]:text-zinc-500 dark:[&_.text-muted-foreground]:text-zinc-400">
+          <div className="mt-4 text-pretty text-[14px] leading-6 text-zinc-500 dark:text-docs-text-secondary [&_.text-muted-foreground]:text-zinc-500 dark:[&_.text-muted-foreground]:text-docs-text-secondary">
             {usageNote}
           </div>
         )}
@@ -119,7 +119,7 @@ export async function DocsInsetLayout({
       <div className="mt-16 space-y-16">
         <Section title="Installation">
           {installationNote && (
-            <div className="mb-4 text-pretty text-[15px] leading-7 text-zinc-500 dark:text-zinc-400">
+            <div className="mb-4 text-pretty text-[15px] leading-7 text-zinc-500 dark:text-docs-text-secondary">
               {installationNote}
             </div>
           )}

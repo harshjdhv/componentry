@@ -22,11 +22,11 @@ export const metadata: Metadata = {
   },
 }
 
-const prose = "text-pretty text-[15.5px] leading-7 text-zinc-600 dark:text-zinc-400"
+const prose = "text-pretty text-[15.5px] leading-7 text-zinc-600 dark:text-docs-text-secondary"
 const code =
-  "rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[13.5px] text-zinc-900 dark:bg-white/[0.07] dark:text-zinc-100"
+  "rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[13.5px] text-zinc-900 dark:bg-white/[0.1] dark:text-docs-text"
 const link =
-  "font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-[3px] transition-colors hover:decoration-zinc-900 dark:text-zinc-100 dark:decoration-zinc-600 dark:hover:decoration-zinc-100"
+  "font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-[3px] transition-colors hover:decoration-zinc-900 dark:text-docs-text dark:decoration-zinc-600 dark:hover:decoration-zinc-100"
 
 export default function DocsIntroductionPage() {
   const count = Object.keys(components).length
@@ -35,10 +35,10 @@ export default function DocsIntroductionPage() {
     <DocsInsetShell>
       <article className="max-w-[680px]">
         <header className="mb-12">
-          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-zinc-50">
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-docs-text">
             Introduction
           </h1>
-          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-zinc-400">
+          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-docs-text-secondary">
             Animated components you can copy and own – built on Tailwind and Motion.
           </p>
         </header>
@@ -82,17 +82,17 @@ export default function DocsIntroductionPage() {
 
           <Link
             href="/docs/components"
-            className="group flex items-center justify-between gap-4 rounded-xl bg-black/[0.03] px-5 py-4 transition-colors hover:bg-black/[0.05] dark:bg-white/[0.04] dark:hover:bg-white/[0.06]"
+            className="group flex items-center justify-between gap-4 rounded-xl bg-black/[0.03] px-5 py-4 transition-colors hover:bg-black/[0.05] dark:bg-white/[0.05] dark:hover:bg-white/[0.08]"
           >
             <span>
-              <span className="block text-[15px] font-medium text-zinc-900 dark:text-zinc-50">
+              <span className="block text-[15px] font-medium text-zinc-900 dark:text-docs-text">
                 Browse all components
               </span>
-              <span className="mt-0.5 block text-[13.5px] text-zinc-500 dark:text-zinc-400">
+              <span className="mt-0.5 block text-[13.5px] text-zinc-500 dark:text-docs-text-secondary">
                 {count} components across text, heroes, backgrounds and effects.
               </span>
             </span>
-            <ArrowRight className="size-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 dark:text-zinc-500" />
+            <ArrowRight className="size-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 dark:text-docs-text-muted" />
           </Link>
         </div>
       </article>

@@ -30,26 +30,26 @@ const PROMPTS = [
 ]
 
 // Same type styles as the introduction page.
-const prose = "text-pretty text-[15.5px] leading-7 text-zinc-600 dark:text-zinc-400"
+const prose = "text-pretty text-[15.5px] leading-7 text-zinc-600 dark:text-docs-text-secondary"
 const code =
-  "rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[13.5px] text-zinc-900 dark:bg-white/[0.07] dark:text-zinc-100"
+  "rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[13.5px] text-zinc-900 dark:bg-white/[0.1] dark:text-docs-text"
 const link =
-  "font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-[3px] transition-colors hover:decoration-zinc-900 dark:text-zinc-100 dark:decoration-zinc-600 dark:hover:decoration-zinc-100"
+  "font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-[3px] transition-colors hover:decoration-zinc-900 dark:text-docs-text dark:decoration-zinc-600 dark:hover:decoration-zinc-100"
 
 /** File snippet in the two-layer docs surface: filename + copy in the shell, code in the panel. */
 function FileBlock({ filename, code: source }: { filename: string; code: string }) {
   return (
     <div className={docsShell}>
       <div className="mb-1 flex h-9 items-center justify-between pr-0.5 pl-3">
-        <span className="font-mono text-[12.5px] text-zinc-500 dark:text-zinc-400">{filename}</span>
+        <span className="font-mono text-[12.5px] text-zinc-500 dark:text-docs-text-secondary">{filename}</span>
         <CopyButton
           code={source}
           absolute={false}
-          className="size-8 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+          className="size-8 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.08]"
         />
       </div>
       <div className={cn(docsPanel, "px-4 py-3.5")}>
-        <pre className="no-scrollbar m-0 overflow-x-auto font-mono text-[13px] leading-5 whitespace-pre text-zinc-800 sm:text-sm dark:text-zinc-200">
+        <pre className="no-scrollbar m-0 overflow-x-auto font-mono text-[13px] leading-5 whitespace-pre text-zinc-800 sm:text-sm dark:text-docs-text">
           <code>{source}</code>
         </pre>
       </div>
@@ -62,10 +62,10 @@ export default function McpDocsPage() {
     <DocsInsetShell>
       <article className="max-w-[680px]">
         <header className="mb-12">
-          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-zinc-50">
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-docs-text">
             MCP
           </h1>
-          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-zinc-400">
+          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-docs-text-secondary">
             Let your editor’s AI assistant find and add Componentry components for you.
           </p>
         </header>
@@ -100,14 +100,14 @@ export default function McpDocsPage() {
               Ask for a component by name, or describe where it should go. A few to try:
             </p>
             <div className={docsShell}>
-              <div className="px-3 pt-1.5 pb-2 text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400">
+              <div className="px-3 pt-1.5 pb-2 text-[12.5px] font-medium text-zinc-500 dark:text-docs-text-secondary">
                 Try asking
               </div>
               <ul className={docsPanel}>
                 {PROMPTS.map((prompt) => (
                   <li
                     key={prompt}
-                    className={cn("border-b px-4 py-3 text-[14.5px] text-zinc-800 last:border-b-0 dark:text-zinc-200", docsLine)}
+                    className={cn("border-b px-4 py-3 text-[14.5px] text-zinc-800 last:border-b-0 dark:text-docs-text", docsLine)}
                   >
                     “{prompt}”
                   </li>

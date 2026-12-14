@@ -41,7 +41,7 @@ const link =
 
 const socialLink = cn(
   link,
-  "flex size-8 items-center justify-center rounded-md transition-[color,background-color] hover:bg-neutral-100 hover:text-neutral-950 dark:hover:bg-neutral-800 dark:hover:text-neutral-50",
+  "flex size-8 items-center justify-center rounded-md transition-[color,background-color] hover:bg-neutral-100 hover:text-neutral-950 dark:hover:bg-neutral-800 dark:hover:text-docs-text",
 )
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -61,7 +61,7 @@ function XIcon({ className }: { className?: string }) {
 }
 
 function Anchor({ item }: { item: FooterLink }) {
-  const className = cn(link, "text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-neutral-50")
+  const className = cn(link, "text-neutral-600 hover:text-neutral-950 dark:text-docs-text-secondary dark:hover:text-docs-text")
   return item.external ? (
     <a href={item.href} target="_blank" rel="noreferrer" className={className}>
       {item.label}
@@ -84,10 +84,10 @@ export function SiteFooter() {
               COMPONENTRY
             </span>
           </Link>
-          <p className="max-w-[300px] text-pretty text-[15px] leading-6 text-neutral-500 dark:text-neutral-400">
+          <p className="max-w-[300px] text-pretty text-[15px] leading-6 text-neutral-500 dark:text-docs-text-secondary">
             The component library for polished interfaces. Open source, and yours to own.
           </p>
-          <div className="-ml-2 flex items-center gap-1 text-neutral-500 dark:text-neutral-400">
+          <div className="-ml-2 flex items-center gap-1 text-neutral-500 dark:text-docs-text-secondary">
             <a
               href={siteConfig.author.twitter}
               target="_blank"
@@ -112,7 +112,7 @@ export function SiteFooter() {
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-10 gap-y-12 sm:grid-cols-3 sm:gap-x-20">
           {COLUMNS.map((column) => (
             <div key={column.title} className="flex min-w-[120px] flex-col gap-5">
-              <h2 className="text-[14px] font-medium text-neutral-950 dark:text-neutral-50">{column.title}</h2>
+              <h2 className="text-[14px] font-medium text-neutral-950 dark:text-docs-text">{column.title}</h2>
               <ul className="flex flex-col gap-3.5 text-[15px]">
                 {column.links.map((item) => (
                   <li key={item.label}>
@@ -125,7 +125,7 @@ export function SiteFooter() {
         </nav>
       </div>
 
-      <p className="pb-10 text-[14px] text-neutral-500 dark:text-neutral-400">© {new Date().getFullYear()} Componentry</p>
+      <p className="pb-10 text-[14px] text-neutral-500 dark:text-docs-text-secondary">© {new Date().getFullYear()} Componentry</p>
     </footer>
   )
 }

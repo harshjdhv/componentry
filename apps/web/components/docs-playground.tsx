@@ -137,11 +137,11 @@ export function useLiveCode(code: string) {
 
 /** Quiet surface, after coss: hairline border and a barely-there shadow. */
 const SURFACE =
-  "relative flex select-none flex-col-reverse border border-black/[0.06] bg-[#f1f1f2] p-2 shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:border-white/[0.05] dark:bg-[#131313] dark:shadow-[0_1px_2px_rgb(0_0_0/0.3)]"
+  "relative flex select-none flex-col-reverse border border-black/[0.06] bg-[#f1f1f2] p-2 shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:border-white/[0.09] dark:bg-[#151515] dark:shadow-[0_1px_2px_rgb(0_0_0/0.3)]"
 
 /** Round corner launcher for pages without swatches; same surface as the bar. */
 const LAUNCHER =
-  "pointer-events-auto absolute bottom-0 right-0 flex size-11 items-center justify-center rounded-full border border-black/[0.06] bg-[#f1f1f2] text-foreground/70 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[opacity,scale,color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:text-foreground active:scale-[0.96] motion-reduce:transition-none dark:border-white/[0.05] dark:bg-[#131313] dark:shadow-[0_1px_2px_rgb(0_0_0/0.3)]"
+  "pointer-events-auto absolute bottom-0 right-0 flex size-11 items-center justify-center rounded-full border border-black/[0.06] bg-[#f1f1f2] text-foreground/70 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[opacity,scale,color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:text-foreground active:scale-[0.96] motion-reduce:transition-none dark:border-white/[0.09] dark:bg-[#151515] dark:shadow-[0_1px_2px_rgb(0_0_0/0.3)]"
 
 /** Swatch with a hairline edge; the chosen one gets the site focus ring. */
 const SWATCH =

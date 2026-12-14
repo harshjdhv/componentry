@@ -34,11 +34,11 @@ const kindStyle: Record<ChangeKind, string> = {
   new: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   improved: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
   fixed: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  removed: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400",
+  removed: "bg-zinc-500/10 text-zinc-600 dark:text-docs-text-secondary",
 }
 
 const link =
-  "font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-[3px] transition-colors hover:decoration-zinc-900 dark:text-zinc-100 dark:decoration-zinc-600 dark:hover:decoration-zinc-100"
+  "font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-[3px] transition-colors hover:decoration-zinc-900 dark:text-docs-text dark:decoration-zinc-600 dark:hover:decoration-zinc-100"
 
 function formatMonth(date: string) {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
@@ -66,7 +66,7 @@ function ChangeLine({ change }: { change: ChangelogChange }) {
           {kindLabel[change.kind]}
         </span>
       </span>
-      <p className="min-w-0 text-pretty text-[14.5px] leading-6 text-zinc-600 dark:text-zinc-400">
+      <p className="min-w-0 text-pretty text-[14.5px] leading-6 text-zinc-600 dark:text-docs-text-secondary">
         {component && (
           <>
             <Link href={`/docs/components/${component.slug}`} className={link}>
@@ -77,7 +77,7 @@ function ChangeLine({ change }: { change: ChangelogChange }) {
         )}
         {text}
         {change.by && change.by.length > 0 && (
-          <span className="text-zinc-400 dark:text-zinc-500">
+          <span className="text-zinc-400 dark:text-docs-text-muted">
             {" "}
             · by{" "}
             {change.by.map((handle, i) => (
@@ -87,7 +87,7 @@ function ChangeLine({ change }: { change: ChangelogChange }) {
                   href={`https://github.com/${handle}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
+                  className="transition-colors hover:text-zinc-700 dark:hover:text-docs-text"
                 >
                   @{handle}
                 </a>
@@ -109,10 +109,10 @@ export default function DocsChangelogPage() {
     <DocsInsetShell>
       <article className="max-w-[760px]">
         <header className="mb-12">
-          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-zinc-50">
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-docs-text">
             Changelog
           </h1>
-          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-zinc-400">
+          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-docs-text-secondary">
             New components, improvements and fixes, month by month. {shipped} components shipped since
             launch in December 2025.
           </p>
@@ -131,17 +131,17 @@ export default function DocsChangelogPage() {
               <div className="md:pt-[3px]">
                 <a
                   href={`#${entry.id}`}
-                  className="text-[13.5px] font-medium text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  className="text-[13.5px] font-medium text-zinc-500 transition-colors hover:text-zinc-900 dark:text-docs-text-secondary dark:hover:text-docs-text"
                 >
                   <time dateTime={entry.date.slice(0, 7)}>{formatMonth(entry.date)}</time>
                 </a>
               </div>
 
               <div className="min-w-0">
-                <h2 className="text-balance text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-zinc-50">
+                <h2 className="text-balance text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-docs-text">
                   {entry.title}
                 </h2>
-                <p className="mt-2 text-pretty text-[15.5px] leading-7 text-zinc-600 dark:text-zinc-400">
+                <p className="mt-2 text-pretty text-[15.5px] leading-7 text-zinc-600 dark:text-docs-text-secondary">
                   {entry.summary}
                 </p>
                 <ul className="mt-6 space-y-3">

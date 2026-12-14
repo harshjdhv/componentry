@@ -168,7 +168,7 @@ export function DocsInsetPreview({
         "overflow-hidden bg-docs-surface",
         expanded
           ? "fixed inset-0 z-[100] flex flex-col"
-          : "relative rounded-2xl border border-black/[0.07] dark:border-white/[0.07]"
+          : "relative rounded-2xl border border-black/[0.07] dark:border-white/[0.1]"
       )}
     >
       {/* Stage. Same colour as the inset window, so a component without its own

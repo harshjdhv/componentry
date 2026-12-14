@@ -254,7 +254,7 @@ export function DocsInsetSidebar({ className }: { className?: string }) {
         {docsConfig.nav.map((group) => {
           return (
             <div key={group.title} className="pt-5 first:pt-2">
-              <h4 className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+              <h4 className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-docs-text-muted">
                 {group.title}
               </h4>
               {/* Rows touch (no gap) so the hover pill never drops out between rows. */}
@@ -285,7 +285,7 @@ export function DocsInsetSidebar({ className }: { className?: string }) {
                           "relative flex h-[30px] items-center gap-2 rounded-md px-2.5 text-[14px] leading-none outline-none focus-visible:ring-2 focus-visible:ring-zinc-400",
                           isActive
                             ? "font-medium text-zinc-950 dark:text-white"
-                            : "text-zinc-600 hover:text-zinc-950 pointer-coarse:active:bg-black/[0.04] dark:text-zinc-300/80 dark:hover:text-zinc-50 dark:pointer-coarse:active:bg-white/[0.05]"
+                            : "text-zinc-600 hover:text-zinc-950 pointer-coarse:active:bg-black/[0.04] dark:text-docs-text dark:hover:text-white dark:pointer-coarse:active:bg-white/[0.05]"
                         )}
                       >
                         <span className="truncate">{item.title}</span>

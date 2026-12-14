@@ -11,7 +11,7 @@ import { docsSponsors, docsSponsorSlots, sponsorStats, type Sponsor } from "@/li
 // Flat on the page: hairline border and a faint fill, no shadow, so the cards sit
 // with the content instead of hovering above it.
 const card =
-  "rounded-2xl border border-black/[0.07] bg-white p-1.5 dark:border-white/[0.06] dark:bg-white/[0.02]"
+  "rounded-2xl border border-black/[0.07] bg-white p-1.5 dark:border-white/[0.09] dark:bg-white/[0.035]"
 // Inner area inside a card (banner / slots); same surface as the card itself.
 const inset = "rounded-xl"
 const heading = "text-[14px] font-medium tracking-[-0.01em] text-foreground"
@@ -19,9 +19,9 @@ const heading = "text-[14px] font-medium tracking-[-0.01em] text-foreground"
 const slot =
   "group flex items-center justify-center rounded-lg transition-colors duration-150 ease-out"
 // Filled sponsors carry weight; open slots are dashed outlines so they read as "available".
-const filledSlot = "bg-white/80 hover:bg-white dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
+const filledSlot = "bg-white/80 hover:bg-white dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
 const openSlot =
-  "border border-dashed border-black/[0.12] hover:border-black/[0.25] hover:bg-white/60 dark:border-white/[0.1] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.02]"
+  "border border-dashed border-black/[0.12] hover:border-black/[0.25] hover:bg-white/60 dark:border-white/[0.1] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.04]"
 
 /** A tier's row of slots: real sponsors first, then open "Your logo here" slots. */
 function SponsorTier({
@@ -40,7 +40,7 @@ function SponsorTier({
 
   return (
     <div>
-      <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-zinc-400 dark:text-zinc-500">{label}</p>
+      <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-zinc-400 dark:text-docs-text-muted">{label}</p>
       <div className={cn("grid gap-1.5", size === "sm" && "grid-cols-2")}>
         {sponsors.map((sponsor) => (
           <a
@@ -75,7 +75,7 @@ function SponsorTier({
               slot,
               openSlot,
               height,
-              "gap-1.5 text-[12.5px] text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200"
+              "gap-1.5 text-[12.5px] text-zinc-400 hover:text-zinc-700 dark:text-docs-text-muted dark:hover:text-docs-text"
             )}
           >
             <Plus className="size-3.5" />
@@ -110,7 +110,7 @@ export function DocsInsetRail({ className }: { className?: string }) {
             </h2>
             <Link
               href="/sponsors"
-              className="group -mr-1 inline-flex items-center gap-0.5 rounded px-1 text-[12.5px] text-zinc-500 transition-colors hover:text-foreground dark:text-zinc-400"
+              className="group -mr-1 inline-flex items-center gap-0.5 rounded px-1 text-[12.5px] text-zinc-500 transition-colors hover:text-foreground dark:text-docs-text-muted dark:hover:text-docs-text"
             >
               {hasOpenSlots ? "Tiers" : "Become one"}
               <ArrowUpRight className="size-3 transition-transform group-hover:-translate-y-px group-hover:translate-x-px" />
@@ -128,10 +128,10 @@ export function DocsInsetRail({ className }: { className?: string }) {
           </div>
 
           {hasOpenSlots && (
-            <dl className="grid grid-cols-2 divide-x divide-black/[0.06] px-1 pt-3 pb-2 dark:divide-white/[0.06]">
+            <dl className="grid grid-cols-2 divide-x divide-black/[0.06] px-1 pt-3 pb-2 dark:divide-white/[0.09]">
               {sponsorStats.slice(0, 2).map((stat) => (
                 <div key={stat.label} className="px-2.5">
-                  <dt className="text-[11.5px] text-zinc-500 dark:text-zinc-400">{stat.label}</dt>
+                  <dt className="text-[11.5px] text-zinc-500 dark:text-docs-text-muted">{stat.label}</dt>
                   <dd className="mt-0.5 text-[15px] font-medium tracking-[-0.01em] text-foreground tabular-nums">
                     {stat.value}
                   </dd>
