@@ -38,6 +38,10 @@
   --border: --alpha(var(--color-black) / 8%);
   --line: --alpha(var(--color-black) / 10%);
   --docs-surface: #ffffff;
+  /* Docs text, two tones (like ChatGPT): body/nav, and muted labels. Neutral, not zinc. */
+  --docs-text: #3f3f3f;
+  --docs-text-secondary: #525252;
+  --docs-text-muted: #737373;
   --input: --alpha(var(--color-black) / 10%);
   --ring: oklch(0.708 0 0);
   --code: var(--background);
@@ -83,7 +87,7 @@
   --primary-foreground: oklch(0.205 0 0);
   --secondary: --alpha(var(--color-white) / 4%);
   --secondary-foreground: var(--color-neutral-100);
-  --muted: --alpha(var(--color-white) / 4%);
+  --muted: --alpha(var(--color-white) / 6.5%);
   --muted-foreground: color-mix(
     in srgb,
     var(--color-neutral-500) 90%,
@@ -103,10 +107,13 @@
   --success-foreground: var(--color-emerald-400);
   --warning: var(--color-amber-500);
   --warning-foreground: var(--color-amber-400);
-  --border: --alpha(var(--color-white) / 6%);
-  --line: --alpha(var(--color-white) / 8%);
+  --border: --alpha(var(--color-white) / 9%);
+  --line: --alpha(var(--color-white) / 10%);
   /* Page background for docs and the home page in dark mode: the site black. */
   --docs-surface: #0a0a0a;
+  --docs-text: #ededed;
+  --docs-text-secondary: #c4c4c4;
+  --docs-text-muted: #8f8f8f;
   --input: --alpha(var(--color-white) / 8%);
   --ring: oklch(0.556 0 0);
   --code: oklch(0.18 0 0);
@@ -170,6 +177,9 @@
   --color-border: var(--border);
   --color-line: var(--line);
   --color-docs-surface: var(--docs-surface);
+  --color-docs-text: var(--docs-text);
+  --color-docs-text-secondary: var(--docs-text-secondary);
+  --color-docs-text-muted: var(--docs-text-muted);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-code: var(--code);
