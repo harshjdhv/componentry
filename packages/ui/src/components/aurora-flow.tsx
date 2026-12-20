@@ -2,695 +2,611 @@
 
 import * as React from "react";
 import { cn } from "@workspace/ui/lib/utils";
-import { WebGLErrorBoundary } from "@workspace/ui/components/webgl-error-boundary";
 
-const VERTEX_SHADER = `
-attribute vec2 position;
+/*
+ * Aurora Flow
+ * -----------
+ * Technique: "glowing level sets".
+ *
+ * We build one smooth scalar field F(p, t) out of two simple shapes: a large
+ * ellipse sitting low in the frame and a vertical line on the left. A smooth
+ * union of the two gives a single curve that sweeps across the bottom and
+ * curls up the left side. A slow sinusoidal domain warp bends that curve over
+ * time so it breathes, folds and crosses itself.
+ *
+ * The light is drawn around the zero contour of F. Dividing F by the length
+ * of its gradient turns it into an approximate distance to the curve, which
+ * we feed into two falloffs: a narrow core (white-cyan) and a broad haze
+ * (blue) that only spills outwards, which leaves a dark hollow inside.
+ *
+ * The same field is sampled again a little in the past, a few times. Each of
+ * those echoes is fainter and wider, so the ribbon gets streaky trails that
+ * follow its motion. All light is accumulated as energy and tone mapped with
+ * 1 - exp(-x), so the highlights roll off softly instead of clipping, and a
+ * tiny bit of noise is added at the end to hide 8-bit banding.
+ *
+ * The cursor swirl happens before any of this: pixels near the pointer are
+ * rotated around it (strongest in the middle, fading out by `reach`) and
+ * nudged against the pointer's velocity, so the light twists and drags.
+ */
 
+const VERTEX_SHADER = `#version 300 es
+in vec2 aPos;
 void main() {
-  gl_Position = vec4(position, 0.0, 1.0);
+  gl_Position = vec4(aPos, 0.0, 1.0);
 }
 `;
 
-const FRAGMENT_SHADER = `
+const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
-uniform vec2 u_res;
-uniform vec2 u_pointer;
-uniform vec2 u_flowDirection;
-uniform float u_time;
-uniform float u_speed;
-uniform float u_animationSpeed;
-uniform float u_intensity;
-uniform float u_opacity;
-uniform float u_blur;
-uniform float u_contrast;
-uniform float u_brightness;
-uniform float u_layers;
-uniform float u_flowScale;
-uniform float u_flowStrength;
-uniform float u_pointerStrength;
-uniform float u_scroll;
-uniform float u_parallaxStrength;
-uniform float u_grainOpacity;
-uniform float u_noiseOpacity;
-uniform float u_noiseScale;
-uniform float u_lighting;
-uniform float u_lightingIntensity;
-uniform float u_lightingRadius;
-uniform float u_lightingSpeed;
-uniform float u_ambientGlow;
-uniform float u_ambientOpacity;
-uniform float u_vignette;
-uniform vec3 u_color0;
-uniform vec3 u_color1;
-uniform vec3 u_color2;
-uniform vec3 u_color3;
-uniform vec3 u_color4;
+uniform vec2 uRes;       // canvas size in device px
+uniform float uTime;     // seconds, already scaled by speed
+uniform float uScale;    // size / 100
+uniform float uAngle;    // radians
+uniform vec3 uBg;
+uniform vec3 uColor1;    // haze
+uniform vec3 uColor2;    // highlight
+uniform float uLight;    // 1 on light backgrounds
+uniform vec2 uMouse;     // device px, y up
+uniform vec2 uVel;       // device px per second, smoothed
+uniform float uSwirl;    // swirl angle in radians (already eased in/out)
+uniform float uReach;    // swirl radius in device px
+
+out vec4 outColor;
+
+// A few layered sines push the plane around. Cheap and very smooth.
+vec2 warp(vec2 p, float t) {
+  p += vec2(
+    0.22 * sin(p.y * 1.40 + t * 0.90) + 0.12 * sin(p.y * 2.70 - p.x * 1.10 - t * 0.60),
+    0.20 * sin(p.x * 1.25 - t * 0.75) + 0.10 * sin(p.x * 2.30 + p.y * 1.70 + t * 1.10)
+  );
+  p += vec2(
+    0.10 * sin(p.y * 3.10 + t * 0.50),
+    0.08 * sin(p.x * 3.40 - t * 0.70)
+  );
+  return p;
+}
+
+// Polynomial smooth minimum: union of two shapes with a rounded joint.
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// Negative inside the hollow, positive outside. Zero on the bright curve.
+float field(vec2 p, float t) {
+  vec2 q = warp(p, t);
+
+  // Big flat ellipse whose top edge is the arc across the bottom.
+  vec2 c = vec2(0.20 + 0.15 * sin(t * 0.31), -0.76 + 0.06 * sin(t * 0.47));
+  vec2 r = vec2(1.10 + 0.14 * sin(t * 0.23), 0.55 + 0.07 * cos(t * 0.37));
+  float arc = length((q - c) / r) - 1.0;
+
+  // Left riser: everything left of this wavy line counts as "inside".
+  float riser = (q.x + 0.44 + 0.16 * sin(q.y * 1.70 - t * 0.65)) * 1.8;
+
+  return smin(arc, riser, 0.55);
+}
+
+// Signed distance-ish: F / |grad F| via central differences.
+float curveDistance(vec2 p, float t) {
+  const float e = 0.01;
+  float f = field(p, t);
+  vec2 g = vec2(
+    field(p + vec2(e, 0.0), t) - field(p - vec2(e, 0.0), t),
+    field(p + vec2(0.0, e), t) - field(p - vec2(0.0, e), t)
+  ) / (2.0 * e);
+  return f / max(length(g), 0.35);
+}
 
 float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-
-float valueNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-
-  float a = hash(i);
-  float b = hash(i + vec2(1.0, 0.0));
-  float c = hash(i + vec2(0.0, 1.0));
-  float d = hash(i + vec2(1.0, 1.0));
-
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-mat2 rotate2d(float angle) {
-  float s = sin(angle);
-  float c = cos(angle);
-  return mat2(c, -s, s, c);
-}
-
-float fbm(vec2 p) {
-  float value = 0.0;
-  float amplitude = 0.52;
-  mat2 turn = mat2(0.84, 0.54, -0.54, 0.84);
-
-  for (int i = 0; i < 7; i++) {
-    float enabled = step(float(i) + 0.5, u_layers);
-    value += amplitude * valueNoise(p) * enabled;
-    p = turn * p * 2.03 + 0.17;
-    amplitude *= 0.5;
-  }
-
-  return value;
-}
-
-vec3 grade(vec3 color, float contrast, float brightness) {
-  color = (color - 0.5) * contrast + 0.5;
-  return color * brightness;
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / u_res;
-  float aspect = u_res.x / max(u_res.y, 1.0);
-  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+  vec2 frag = gl_FragCoord.xy;
 
-  float t = u_time * 0.075 * u_speed * u_animationSpeed;
-  vec2 direction = normalize(u_flowDirection + vec2(0.0001));
-  vec2 crossDirection = vec2(-direction.y, direction.x);
+  // Cursor swirl: rotate around the pointer, plus a little drag.
+  vec2 d = frag - uMouse;
+  float fall = exp(-dot(d, d) / (uReach * uReach));
+  float a = uSwirl * fall;
+  float ca = cos(a), sa = sin(a);
+  d = mat2(ca, sa, -sa, ca) * d;
+  frag = uMouse + d - uVel * 0.12 * fall * min(abs(uSwirl), 1.0);
 
-  vec2 pointer = (u_pointer - 0.5) * vec2(aspect, 1.0);
-  vec2 pointerDelta = pointer - p;
-  float pointerFalloff = smoothstep(0.68, 0.0, length(pointerDelta));
-  p += crossDirection * pointerDelta.x * pointerFalloff * 0.035 * u_pointerStrength;
-  p += direction * pointerDelta.y * pointerFalloff * 0.022 * u_pointerStrength;
+  // Height-normalized coordinates, then size and rotation.
+  vec2 p = (frag - 0.5 * uRes) / uRes.y;
+  p /= uScale;
+  float cr = cos(uAngle), sr = sin(uAngle);
+  p = mat2(cr, sr, -sr, cr) * p;
 
-  p.y += u_scroll * 0.045 * u_parallaxStrength;
-  p.x -= u_scroll * 0.018 * u_parallaxStrength;
+  float t = uTime * 0.42;
 
-  float scale = max(0.2, u_flowScale);
-  vec2 broadP = p * scale;
-  float warpA = fbm(broadP * 0.82 + direction * t * 0.71 + vec2(2.7, -1.3));
-  float warpB = fbm(rotate2d(0.73) * broadP * 1.08 - crossDirection * t * 0.53 + vec2(-4.1, 3.6));
-  float warpC = fbm(rotate2d(-0.46) * broadP * 1.42 + vec2(-t * 0.31, t * 0.43) + 8.2);
+  // Accumulate light from the curve and its fading echoes.
+  float core = 0.0;
+  float haze = 0.0;
+  float inner = 0.0;
+  float far = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float k = float(i);
+    float w = exp(-k * 0.6);
+    float dist = curveDistance(p, t - k * 0.32);
+    float sc = 0.058 * (1.0 + k * 0.5);
+    core += w * exp(-(dist * dist) / (sc * sc));
+    // Haze only spills outwards; the inside falls off fast (the hollow).
+    haze += w * (dist > 0.0 ? exp(-dist / 0.30) : exp(dist / 0.05));
+    inner += w * (dist > 0.0 ? exp(-dist / 0.11) : exp(dist / 0.035));
+    // A very wide, dim wash on both sides keeps the frame from going flat black.
+    far += w * exp(-abs(dist) / (dist > 0.0 ? 0.6 : 0.3));
+  }
+  core /= 2.1;
+  haze /= 2.1;
+  inner /= 2.1;
+  far /= 2.1;
 
-  vec2 silk = broadP;
-  silk += vec2(warpA - 0.5, warpB - 0.5) * 0.72 * u_flowStrength;
-  silk += direction * (warpC - 0.5) * 0.28 * u_flowStrength;
+  // Faint ambient haze so the upper frame is never totally flat.
+  float ambient = 0.06 * (0.6 + 0.4 * sin(p.x * 1.3 + t * 0.4) * sin(p.y * 1.1 - t * 0.3));
+  ambient *= smoothstep(1.2, -0.4, p.y);
 
-  float fieldA = fbm(rotate2d(0.28) * silk * 0.74 + direction * t * 0.83 + 1.9);
-  float fieldB = fbm(rotate2d(-0.81) * silk * 0.91 - crossDirection * t * 0.61 + 5.4);
-  float fieldC = fbm(rotate2d(1.17) * silk * 1.16 + vec2(t * 0.37, -t * 0.29) + 9.7);
+  // The broad haze is a muted blend of both colors; the core runs hot.
+  // Far haze leans on color1, the glow hugging the curve on color2.
+  vec3 hazeTint = mix(uColor1, uColor2, 0.15) * 0.9;
+  vec3 energy =
+    hazeTint * haze * 0.6 +
+    uColor1 * far * 0.12 +
+    uColor1 * ambient +
+    uColor2 * (inner * 0.5 + core * 1.2) +
+    vec3(core * core * 0.9);
 
-  float softness = clamp(u_blur * 0.08, 0.025, 0.2);
-  float veilA = smoothstep(0.28 - softness, 0.76 + softness, fieldA + (warpB - 0.5) * 0.28);
-  float veilB = smoothstep(0.34 - softness, 0.82 + softness, fieldB + (warpC - 0.5) * 0.24);
-  float veilC = smoothstep(0.42 - softness, 0.86 + softness, fieldC + (fieldA - 0.5) * 0.18);
+  // Filmic roll-off.
+  vec3 light = 1.0 - exp(-energy * 1.4);
 
-  float folded = 0.5 + 0.5 * sin(
-    silk.y * 2.7 + silk.x * 0.72 + warpA * 3.1 - warpB * 1.9 + t * 0.47
-  );
-  float silkFold = smoothstep(0.18, 0.92, folded) * smoothstep(0.12, 0.94, fieldB);
+  vec3 col;
+  if (uLight > 0.5) {
+    // On paper, the aurora is "ink": tint the background towards the colors.
+    vec3 ink = mix(uColor1, uColor2, clamp(core * 1.5, 0.0, 1.0));
+    float amt = 1.0 - exp(-(haze * 0.7 + inner * 0.6 + core * 1.4));
+    col = mix(uBg, ink, clamp(amt * 0.85, 0.0, 1.0));
+  } else {
+    col = uBg + light * (1.0 - uBg);
+  }
 
-  vec3 color = mix(u_color0, u_color1, clamp(0.22 + veilA * 0.62, 0.0, 1.0));
-  color = mix(color, u_color2, veilB * 0.58 * u_intensity);
-  color = mix(color, u_color3, veilC * 0.42 * u_intensity);
-  color += u_color4 * silkFold * 0.13 * u_intensity;
-
-  vec2 lightCenter = vec2(
-    0.5 + sin(t * 0.37 * u_lightingSpeed + 1.4) * 0.24,
-    0.48 + cos(t * 0.29 * u_lightingSpeed - 0.8) * 0.18
-  );
-  vec2 lightDelta = uv - lightCenter;
-  lightDelta = rotate2d(0.42 + warpA * 0.22) * lightDelta;
-  lightDelta *= vec2(0.74, 1.32);
-  float lightRadius = max(0.08, u_lightingRadius * 0.34);
-  float bloom = exp(-dot(lightDelta, lightDelta) / (lightRadius * lightRadius));
-  bloom *= 0.76 + fieldC * 0.24;
-  color += mix(u_color3, u_color4, 0.58) * bloom * 0.22 * u_lightingIntensity * u_lighting;
-
-  vec2 ambientDelta = uv - vec2(0.52, 0.47);
-  ambientDelta *= vec2(0.72, 1.0);
-  float ambient = exp(-dot(ambientDelta, ambientDelta) / 0.34);
-  color += mix(u_color2, u_color4, 0.5) * ambient * 0.12 * u_ambientOpacity * u_ambientGlow;
-
-  float haze = fbm(p * max(0.5, u_noiseScale) * 2.6 + vec2(-t * 0.18, t * 0.14));
-  color += (haze - 0.5) * u_noiseOpacity * 0.16;
-
-  float vignetteMask = smoothstep(0.18, 1.08, length((uv - 0.5) * vec2(1.0, 0.86)));
-  color *= 1.0 - vignetteMask * 0.52 * u_vignette;
-
-  float grain = hash(gl_FragCoord.xy + floor(u_time * 12.0) * 17.0) - 0.5;
-  color += grain * u_grainOpacity * 0.16;
-  color = grade(color, u_contrast, u_brightness);
-
-  gl_FragColor = vec4(clamp(color, 0.0, 1.0), clamp(u_opacity, 0.0, 1.0));
+  // Dither to kill banding in the soft gradients.
+  col += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
+  outColor = vec4(col, 1.0);
 }
 `;
 
-const HEX_COLOR_REGEX = /^#?[0-9a-fA-F]{6}$/;
-
-export const AURORA_FLOW_PRESETS = {
-  ocean: ["#020817", "#062a55", "#0b62b4", "#39bfe6", "#d9f6ff"],
-  aurora: ["#07051a", "#25105e", "#4d43c7", "#20a7a0", "#c3f5eb"],
-  sky: ["#071425", "#16456e", "#4d9acb", "#9edbf0", "#eefaff"],
-  cloud: ["#20242c", "#4b5360", "#8c98a7", "#ced5dc", "#f7f8fa"],
-  sunset: ["#1d0812", "#6d1e3e", "#d95b48", "#f2a35b", "#ffe2a6"],
-  midnight: ["#010206", "#080d1c", "#17264d", "#304d7f", "#a8c6ef"],
-  ice: ["#07141b", "#123b49", "#3e8796", "#a6e4e7", "#f1ffff"],
-  dream: ["#10091c", "#3b1d58", "#8d4ca0", "#df91bd", "#ffe7f1"],
-  nebula: ["#090512", "#32104a", "#813b8f", "#315fa8", "#e2b7ff"],
-  emerald: ["#03120e", "#073c2c", "#0e7358", "#53c89f", "#d9fff0"],
-  lavender: ["#100b20", "#30205d", "#6252a6", "#b58bc6", "#f4dff4"],
-  mono: ["#020202", "#171717", "#414141", "#8a8a8a", "#f2f2f2"],
-} as const;
-
-export type AuroraFlowPreset = keyof typeof AURORA_FLOW_PRESETS;
-
 export interface AuroraFlowProps extends React.HTMLAttributes<HTMLDivElement> {
-  colors?: readonly string[];
-  preset?: AuroraFlowPreset;
+  /** Base color behind the glow. Any CSS color, including var(--x, fallback). */
+  background?: string;
+  /** Haze color. */
+  color1?: string;
+  /** Highlight color. */
+  color2?: string;
+  /** Animation speed, 0 to 100. 50 is normal. */
   speed?: number;
-  intensity?: number;
-  opacity?: number;
-  blur?: number;
-  contrast?: number;
-  brightness?: number;
-  grain?: boolean;
-  grainOpacity?: number;
-  layers?: number;
-  flowScale?: number;
-  flowStrength?: number;
-  flowDirection?: number;
-  animationSpeed?: number;
-  pointerInteraction?: boolean;
-  pointerStrength?: number;
-  scrollInteraction?: boolean;
-  parallaxStrength?: number;
-  lighting?: boolean;
-  lightingIntensity?: number;
-  lightingRadius?: number;
-  lightingSpeed?: number;
-  ambientGlow?: boolean;
-  ambientOpacity?: number;
-  noise?: boolean;
-  noiseOpacity?: number;
-  noiseScale?: number;
-  vignette?: boolean;
-  vignetteStrength?: number;
-  borderRadius?: React.CSSProperties["borderRadius"];
+  /** Scale of the aurora in percent, 50 to 200. */
+  size?: number;
+  /** Rotation in degrees, -180 to 180. */
+  angle?: number;
+  /** Cursor swirl strength in percent, 0 to 200. */
+  hover?: number;
+  /** Cursor swirl radius in px, 10 to 800. */
+  reach?: number;
+  /** Internal render scale in percent, 25 to 100. */
+  resolution?: number;
+  /** Freeze motion for visitors who prefer reduced motion. */
+  reduceMotion?: boolean;
+  /** Stop rendering while out of view. */
+  pauseOffscreen?: boolean;
 }
 
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(maximum, Math.max(minimum, value));
+type RGB = [number, number, number];
+
+const MAX_DPR = 2;
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, v));
+
+/** Resolve any CSS color (hex, rgb, hsl, named, var()) to 0..1 RGB. */
+function resolveColor(el: HTMLElement, value: string, fallback: RGB): RGB {
+  const probe = document.createElement("span");
+  probe.style.display = "none";
+  probe.style.color = value;
+  el.appendChild(probe);
+  const computed = getComputedStyle(probe).color;
+  probe.remove();
+  const nums = computed.match(/[\d.]+/g);
+  if (!probe.style.color || !nums || nums.length < 3) return fallback;
+  return [Number(nums[0]) / 255, Number(nums[1]) / 255, Number(nums[2]) / 255];
 }
 
-function sanitizeHexColor(value: string | undefined, fallback: string) {
-  const trimmed = value?.trim() ?? "";
-  if (!HEX_COLOR_REGEX.test(trimmed)) return fallback;
-  return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
-}
-
-function hexToRgb01(hex: string): [number, number, number] {
-  const normalized = hex.slice(1);
-  return [
-    parseInt(normalized.slice(0, 2), 16) / 255,
-    parseInt(normalized.slice(2, 4), 16) / 255,
-    parseInt(normalized.slice(4, 6), 16) / 255,
-  ];
-}
-
-function useReducedMotion() {
-  const [reduced, setReduced] = React.useState(false);
-
-  React.useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  return reduced;
+function compile(gl: WebGL2RenderingContext, type: number, src: string) {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, src);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error("AuroraFlow shader error:", gl.getShaderInfoLog(shader));
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
 }
 
 export function AuroraFlow({
-  colors,
-  preset = "ocean",
-  speed = 1,
-  intensity = 1,
-  opacity = 1,
-  blur = 1,
-  contrast = 1.04,
-  brightness = 1,
-  grain = true,
-  grainOpacity = 0.22,
-  layers = 6,
-  flowScale = 1,
-  flowStrength = 1,
-  flowDirection = -18,
-  animationSpeed = 1,
-  pointerInteraction = true,
-  pointerStrength = 0.7,
-  scrollInteraction = false,
-  parallaxStrength = 0.5,
-  lighting = true,
-  lightingIntensity = 0.8,
-  lightingRadius = 1,
-  lightingSpeed = 0.8,
-  ambientGlow = true,
-  ambientOpacity = 0.7,
-  noise = true,
-  noiseOpacity = 0.16,
-  noiseScale = 1,
-  vignette = true,
-  vignetteStrength = 0.55,
-  borderRadius = 0,
+  background = "#0a090f",
+  color1 = "#2e55f2",
+  color2 = "#85e7ff",
+  speed = 50,
+  size = 100,
+  angle = 0,
+  hover = 120,
+  reach = 260,
+  resolution = 50,
+  reduceMotion = true,
+  pauseOffscreen = true,
   className,
   style,
+  children,
+  onPointerEnter,
+  onPointerMove,
+  onPointerLeave,
   ...props
 }: AuroraFlowProps) {
-  const containerRef = React.useRef<HTMLDivElement | null>(null);
-  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const drawStaticRef = React.useRef<(() => void) | null>(null);
-  const pointerRef = React.useRef({ x: 0.5, y: 0.5 });
-  const targetPointerRef = React.useRef({ x: 0.5, y: 0.5 });
-  const scrollRef = React.useRef(0);
-  const targetScrollRef = React.useRef(0);
-  const [hasWebGLError, setHasWebGLError] = React.useState(false);
-  const reducedMotion = useReducedMotion();
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const [supported, setSupported] = React.useState(true);
 
-  const palette = React.useMemo(() => {
-    const fallback = AURORA_FLOW_PRESETS[preset];
-    return fallback.map((color, index) =>
-      sanitizeHexColor(colors?.[index], color),
-    ) as [string, string, string, string, string];
-  }, [colors, preset]);
+  // Latest props for the render loop, so changing them never rebuilds GL.
+  const settings = React.useRef({
+    speed,
+    size,
+    angle,
+    hover,
+    reach,
+    resolution,
+    reduceMotion,
+    pauseOffscreen,
+    colors: {
+      bg: [0.04, 0.035, 0.06] as RGB,
+      c1: [0.18, 0.33, 0.95] as RGB,
+      c2: [0.52, 0.9, 1] as RGB,
+    },
+  });
+  // Pointer state, written by event handlers, read by the loop.
+  const pointer = React.useRef({ x: 0, y: 0, inside: false, moved: false });
+  // Lets prop changes ask for a redraw while the loop is idle.
+  const invalidate = React.useRef<() => void>(() => {});
 
-  const settings = React.useMemo(
-    () => ({
-      palette: palette.map(hexToRgb01),
-      speed: clamp(speed, 0, 3),
-      intensity: clamp(intensity, 0, 2),
-      opacity: clamp(opacity, 0, 1),
-      blur: clamp(blur, 0.25, 2),
-      contrast: clamp(contrast, 0.6, 1.6),
-      brightness: clamp(brightness, 0.5, 1.5),
-      grainOpacity: grain ? clamp(grainOpacity, 0, 1) : 0,
-      layers: clamp(Math.round(layers), 3, 7),
-      flowScale: clamp(flowScale, 0.35, 2.5),
-      flowStrength: clamp(flowStrength, 0, 2),
-      flowDirection,
-      animationSpeed: clamp(animationSpeed, 0, 3),
-      pointerStrength: pointerInteraction ? clamp(pointerStrength, 0, 1.5) : 0,
-      scrollInteraction,
-      parallaxStrength: clamp(parallaxStrength, 0, 1.5),
-      lighting: lighting ? 1 : 0,
-      lightingIntensity: clamp(lightingIntensity, 0, 2),
-      lightingRadius: clamp(lightingRadius, 0.3, 2),
-      lightingSpeed: clamp(lightingSpeed, 0, 2),
-      ambientGlow: ambientGlow ? 1 : 0,
-      ambientOpacity: clamp(ambientOpacity, 0, 1.5),
-      noiseOpacity: noise ? clamp(noiseOpacity, 0, 1) : 0,
-      noiseScale: clamp(noiseScale, 0.4, 3),
-      vignette: vignette ? clamp(vignetteStrength, 0, 1.5) : 0,
-      pointerInteraction,
-    }),
-    [
-      ambientGlow,
-      ambientOpacity,
-      animationSpeed,
-      blur,
-      brightness,
-      contrast,
-      flowDirection,
-      flowScale,
-      flowStrength,
-      grain,
-      grainOpacity,
-      intensity,
-      layers,
-      lighting,
-      lightingIntensity,
-      lightingRadius,
-      lightingSpeed,
-      noise,
-      noiseOpacity,
-      noiseScale,
-      opacity,
-      palette,
-      parallaxStrength,
-      pointerInteraction,
-      pointerStrength,
-      scrollInteraction,
-      speed,
-      vignette,
-      vignetteStrength,
-    ],
-  );
-  const settingsRef = React.useRef(settings);
-  settingsRef.current = settings;
+  settings.current.speed = clamp(speed, 0, 100);
+  settings.current.size = clamp(size, 50, 200);
+  settings.current.angle = clamp(angle, -180, 180);
+  settings.current.hover = clamp(hover, 0, 200);
+  settings.current.reach = clamp(reach, 10, 800);
+  settings.current.resolution = clamp(resolution, 25, 100);
+  settings.current.reduceMotion = reduceMotion;
+  settings.current.pauseOffscreen = pauseOffscreen;
 
   React.useEffect(() => {
-    if (hasWebGLError) return;
+    const root = rootRef.current;
+    if (!root) return;
+    settings.current.colors = {
+      bg: resolveColor(root, background, [0.04, 0.035, 0.06]),
+      c1: resolveColor(root, color1, [0.18, 0.33, 0.95]),
+      c2: resolveColor(root, color2, [0.52, 0.9, 1]),
+    };
+    invalidate.current();
+  }, [background, color1, color2]);
 
-    const container = containerRef.current;
+  React.useEffect(() => {
+    invalidate.current();
+  }, [speed, size, angle, hover, reach, resolution, reduceMotion, pauseOffscreen]);
+
+  React.useEffect(() => {
+    const root = rootRef.current;
     const canvas = canvasRef.current;
-    if (!container || !canvas) return;
+    if (!root || !canvas) return;
 
-    const gl = canvas.getContext("webgl", {
+    const gl = canvas.getContext("webgl2", {
       antialias: false,
-      alpha: true,
-      premultipliedAlpha: true,
-      powerPreference: "high-performance",
+      alpha: false,
+      depth: false,
+      stencil: false,
+      premultipliedAlpha: false,
+      powerPreference: "low-power",
     });
     if (!gl) {
-      setHasWebGLError(true);
+      setSupported(false);
       return;
     }
 
-    const compileShader = (type: number, source: string) => {
-      const shader = gl.createShader(type);
-      if (!shader) return null;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        gl.deleteShader(shader);
+    type GLState = {
+      program: WebGLProgram;
+      buffer: WebGLBuffer;
+      vao: WebGLVertexArrayObject;
+      u: Record<string, WebGLUniformLocation | null>;
+    };
+    let state: GLState | null = null;
+
+    const setup = (): GLState | null => {
+      const vs = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+      const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      if (!vs || !fs) return null;
+      const program = gl.createProgram();
+      gl.attachShader(program, vs);
+      gl.attachShader(program, fs);
+      gl.linkProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error("AuroraFlow link error:", gl.getProgramInfoLog(program));
+        gl.deleteProgram(program);
         return null;
       }
-      return shader;
-    };
-
-    const vertexShader = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER);
-    const fragmentShader = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-    if (!vertexShader || !fragmentShader) {
-      setHasWebGLError(true);
-      return;
-    }
-
-    const program = gl.createProgram();
-    if (!program) {
-      gl.deleteShader(vertexShader);
-      gl.deleteShader(fragmentShader);
-      setHasWebGLError(true);
-      return;
-    }
-
-    gl.attachShader(program, vertexShader);
-    gl.attachShader(program, fragmentShader);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
-      gl.deleteShader(vertexShader);
-      gl.deleteShader(fragmentShader);
-      setHasWebGLError(true);
-      return;
-    }
-
-    gl.useProgram(program);
-    const position = gl.getAttribLocation(program, "position");
-    const buffer = gl.createBuffer();
-    if (position < 0 || !buffer) {
-      setHasWebGLError(true);
-      return;
-    }
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-      gl.STATIC_DRAW,
-    );
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-
-    const uniformNames = [
-      "u_res",
-      "u_pointer",
-      "u_flowDirection",
-      "u_time",
-      "u_speed",
-      "u_animationSpeed",
-      "u_intensity",
-      "u_opacity",
-      "u_blur",
-      "u_contrast",
-      "u_brightness",
-      "u_layers",
-      "u_flowScale",
-      "u_flowStrength",
-      "u_pointerStrength",
-      "u_scroll",
-      "u_parallaxStrength",
-      "u_grainOpacity",
-      "u_noiseOpacity",
-      "u_noiseScale",
-      "u_lighting",
-      "u_lightingIntensity",
-      "u_lightingRadius",
-      "u_lightingSpeed",
-      "u_ambientGlow",
-      "u_ambientOpacity",
-      "u_vignette",
-      "u_color0",
-      "u_color1",
-      "u_color2",
-      "u_color3",
-      "u_color4",
-    ] as const;
-    const uniforms = Object.fromEntries(
-      uniformNames.map((name) => [name, gl.getUniformLocation(program, name)]),
-    ) as Record<(typeof uniformNames)[number], WebGLUniformLocation | null>;
-
-    if (uniformNames.some((name) => uniforms[name] === null)) {
-      gl.deleteBuffer(buffer);
-      gl.deleteProgram(program);
-      gl.deleteShader(vertexShader);
-      gl.deleteShader(fragmentShader);
-      setHasWebGLError(true);
-      return;
-    }
-
-    const handlePointerMove = (event: PointerEvent) => {
-      if (!settingsRef.current.pointerInteraction || reducedMotion) return;
-      const rect = container.getBoundingClientRect();
-      targetPointerRef.current = {
-        x: clamp((event.clientX - rect.left) / rect.width, 0, 1),
-        y: clamp(1 - (event.clientY - rect.top) / rect.height, 0, 1),
-      };
-    };
-    const handlePointerLeave = () => {
-      targetPointerRef.current = { x: 0.5, y: 0.5 };
-    };
-    const handleScroll = () => {
-      if (!settingsRef.current.scrollInteraction || reducedMotion) return;
-      targetScrollRef.current =
-        window.scrollY / Math.max(window.innerHeight, 1);
-    };
-
-    container.addEventListener("pointermove", handlePointerMove, {
-      passive: true,
-    });
-    container.addEventListener("pointerleave", handlePointerLeave);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-
-    let elapsed = reducedMotion ? 7.25 : 0;
-    let lastNow = performance.now();
-    let rafId = 0;
-    let running = false;
-
-    const draw = (now: number, scheduleNext = true) => {
-      const current = settingsRef.current;
-      if (!reducedMotion) {
-        elapsed += Math.min((now - lastNow) / 1000, 0.05);
-      }
-      lastNow = now;
-
-      pointerRef.current.x +=
-        (targetPointerRef.current.x - pointerRef.current.x) * 0.035;
-      pointerRef.current.y +=
-        (targetPointerRef.current.y - pointerRef.current.y) * 0.035;
-      scrollRef.current +=
-        (targetScrollRef.current - scrollRef.current) * 0.025;
-
-      const radians = (current.flowDirection * Math.PI) / 180;
-      gl.uniform2f(
-        uniforms.u_pointer!,
-        pointerRef.current.x,
-        pointerRef.current.y,
+      // One oversized triangle covers the whole viewport.
+      const buffer = gl.createBuffer();
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 3, -1, -1, 3]),
+        gl.STATIC_DRAW,
       );
-      gl.uniform2f(
-        uniforms.u_flowDirection!,
-        Math.cos(radians),
-        Math.sin(radians),
-      );
-      gl.uniform1f(uniforms.u_time!, elapsed);
-      gl.uniform1f(uniforms.u_speed!, current.speed);
-      gl.uniform1f(uniforms.u_animationSpeed!, current.animationSpeed);
-      gl.uniform1f(uniforms.u_intensity!, current.intensity);
-      gl.uniform1f(uniforms.u_opacity!, current.opacity);
-      gl.uniform1f(uniforms.u_blur!, current.blur);
-      gl.uniform1f(uniforms.u_contrast!, current.contrast);
-      gl.uniform1f(uniforms.u_brightness!, current.brightness);
-      gl.uniform1f(uniforms.u_layers!, current.layers);
-      gl.uniform1f(uniforms.u_flowScale!, current.flowScale);
-      gl.uniform1f(uniforms.u_flowStrength!, current.flowStrength);
-      gl.uniform1f(
-        uniforms.u_pointerStrength!,
-        reducedMotion ? 0 : current.pointerStrength,
-      );
-      gl.uniform1f(
-        uniforms.u_scroll!,
-        reducedMotion || !current.scrollInteraction ? 0 : scrollRef.current,
-      );
-      gl.uniform1f(uniforms.u_parallaxStrength!, current.parallaxStrength);
-      gl.uniform1f(uniforms.u_grainOpacity!, current.grainOpacity);
-      gl.uniform1f(uniforms.u_noiseOpacity!, current.noiseOpacity);
-      gl.uniform1f(uniforms.u_noiseScale!, current.noiseScale);
-      gl.uniform1f(uniforms.u_lighting!, current.lighting);
-      gl.uniform1f(uniforms.u_lightingIntensity!, current.lightingIntensity);
-      gl.uniform1f(uniforms.u_lightingRadius!, current.lightingRadius);
-      gl.uniform1f(uniforms.u_lightingSpeed!, current.lightingSpeed);
-      gl.uniform1f(uniforms.u_ambientGlow!, current.ambientGlow);
-      gl.uniform1f(uniforms.u_ambientOpacity!, current.ambientOpacity);
-      gl.uniform1f(uniforms.u_vignette!, current.vignette);
-      current.palette.forEach((color, index) => {
-        const location = uniforms[`u_color${index}` as "u_color0"]!;
-        gl.uniform3f(location, color[0], color[1], color[2]);
-      });
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-      if (running && scheduleNext) rafId = window.requestAnimationFrame(draw);
+      const loc = gl.getAttribLocation(program, "aPos");
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      const names = [
+        "uRes",
+        "uTime",
+        "uScale",
+        "uAngle",
+        "uBg",
+        "uColor1",
+        "uColor2",
+        "uLight",
+        "uMouse",
+        "uVel",
+        "uSwirl",
+        "uReach",
+      ];
+      const u: GLState["u"] = {};
+      for (const name of names) u[name] = gl.getUniformLocation(program, name);
+      return { program, buffer, vao, u };
     };
+
+    state = setup();
+    if (!state) {
+      setSupported(false);
+      return;
+    }
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const frozen = () => settings.current.reduceMotion && motionQuery.matches;
+
+    let raf = 0;
+    let last = 0;
+    let time = 7; // start mid-flow, not at a symmetric t = 0
+    let visible = true;
+    let pageVisible = !document.hidden;
+    let lost = false;
+    // Smoothed swirl state, in CSS px relative to the root.
+    let mx = 0;
+    let my = 0;
+    let vx = 0;
+    let vy = 0;
+    let swirlAmount = 0;
+    let cssW = 1;
+    let cssH = 1;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-      const rect = container.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const rect = root.getBoundingClientRect();
+      cssW = Math.max(1, rect.width);
+      cssH = Math.max(1, rect.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      const scale = (dpr * settings.current.resolution) / 100;
+      const w = Math.max(1, Math.round(cssW * scale));
+      const h = Math.max(1, Math.round(cssH * scale));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    };
+
+    const draw = () => {
+      if (!state || lost) return;
+      resize();
+      const s = settings.current;
+      const px = canvas.width / cssW;
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(uniforms.u_res!, canvas.width, canvas.height);
-      draw(performance.now(), false);
+      gl.useProgram(state.program);
+      gl.bindVertexArray(state.vao);
+      const { u } = state;
+      const { bg, c1, c2 } = s.colors;
+      gl.uniform2f(u.uRes!, canvas.width, canvas.height);
+      gl.uniform1f(u.uTime!, time);
+      gl.uniform1f(u.uScale!, s.size / 100);
+      gl.uniform1f(u.uAngle!, (s.angle * Math.PI) / 180);
+      gl.uniform3f(u.uBg!, bg[0], bg[1], bg[2]);
+      gl.uniform3f(u.uColor1!, c1[0], c1[1], c1[2]);
+      gl.uniform3f(u.uColor2!, c2[0], c2[1], c2[2]);
+      const lum = 0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2];
+      gl.uniform1f(u.uLight!, lum > 0.5 ? 1 : 0);
+      gl.uniform2f(u.uMouse!, mx * px, (cssH - my) * px);
+      gl.uniform2f(u.uVel!, vx * px, -vy * px);
+      gl.uniform1f(u.uSwirl!, swirlAmount * (s.hover / 100) * 2.2);
+      gl.uniform1f(u.uReach!, s.reach * px);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    const running = () =>
+      !lost &&
+      pageVisible &&
+      (visible || !settings.current.pauseOffscreen) &&
+      !frozen();
+
+    const frame = (now: number) => {
+      raf = 0;
+      const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
+      last = now;
+      time += dt * (settings.current.speed / 50);
+
+      // Ease the swirl in and out, and let the swirl centre trail the
+      // pointer so fast moves leave a little wake.
+      const p = pointer.current;
+      if (p.moved) {
+        if (swirlAmount < 0.05) {
+          mx = p.x;
+          my = p.y;
+          vx = 0;
+          vy = 0;
+        }
+        p.moved = false;
+      }
+      const follow = 1 - Math.exp(-dt * 7);
+      const nx = mx + (p.x - mx) * follow;
+      const ny = my + (p.y - my) * follow;
+      const k = 1 - Math.exp(-dt * 5);
+      if (dt > 0) {
+        vx += ((nx - mx) / dt - vx) * k;
+        vy += ((ny - my) / dt - vy) * k;
+      }
+      mx = nx;
+      my = ny;
+      const target = p.inside ? 1 : 0;
+      swirlAmount += (target - swirlAmount) * (1 - Math.exp(-dt * 2.5));
+
+      draw();
+      if (running()) raf = requestAnimationFrame(frame);
     };
 
     const start = () => {
-      if (running || reducedMotion || document.hidden) return;
-      running = true;
-      lastNow = performance.now();
-      rafId = window.requestAnimationFrame(draw);
+      if (raf) return;
+      if (!running()) {
+        // Still show one correct frame (reduced motion, prop changes).
+        draw();
+        return;
+      }
+      last = 0;
+      raf = requestAnimationFrame(frame);
     };
     const stop = () => {
-      running = false;
-      window.cancelAnimationFrame(rafId);
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    invalidate.current = () => {
+      stop();
+      start();
     };
 
-    resize();
-    drawStaticRef.current = () => draw(performance.now(), false);
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(container);
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) start();
+    const resizeObserver = new ResizeObserver(() => {
+      resize();
+      if (!raf) draw();
+    });
+    resizeObserver.observe(root);
+
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? true;
+      if (running()) start();
       else stop();
     });
-    intersectionObserver.observe(container);
-    const handleVisibility = () => {
-      if (document.hidden) stop();
+    io.observe(root);
+
+    const onVisibility = () => {
+      pageVisible = !document.hidden;
+      if (running()) start();
+      else stop();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    const onMotionChange = () => invalidate.current();
+    motionQuery.addEventListener("change", onMotionChange);
+
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      lost = true;
+      stop();
+      state = null;
+    };
+    const onRestored = () => {
+      lost = false;
+      state = setup();
+      if (!state) setSupported(false);
       else start();
     };
-    document.addEventListener("visibilitychange", handleVisibility);
+    canvas.addEventListener("webglcontextlost", onLost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
 
-    if (reducedMotion) draw(performance.now(), false);
+    resize();
+    start();
 
     return () => {
       stop();
-      drawStaticRef.current = null;
+      invalidate.current = () => {};
       resizeObserver.disconnect();
-      intersectionObserver.disconnect();
-      document.removeEventListener("visibilitychange", handleVisibility);
-      container.removeEventListener("pointermove", handlePointerMove);
-      container.removeEventListener("pointerleave", handlePointerLeave);
-      window.removeEventListener("scroll", handleScroll);
-      gl.deleteBuffer(buffer);
-      gl.deleteProgram(program);
-      gl.deleteShader(vertexShader);
-      gl.deleteShader(fragmentShader);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      motionQuery.removeEventListener("change", onMotionChange);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+      if (state && !gl.isContextLost()) {
+        gl.deleteBuffer(state.buffer);
+        gl.deleteVertexArray(state.vao);
+        gl.deleteProgram(state.program);
+      }
+      state = null;
     };
-  }, [hasWebGLError, reducedMotion]);
+  }, []);
 
-  React.useEffect(() => {
-    if (reducedMotion) drawStaticRef.current?.();
-  }, [reducedMotion, settings]);
-
-  const staticBackground = {
-    background: [
-      `radial-gradient(ellipse at 18% 28%, ${palette[2]}99, transparent 52%)`,
-      `radial-gradient(ellipse at 78% 34%, ${palette[3]}66, transparent 48%)`,
-      `radial-gradient(ellipse at 52% 82%, ${palette[1]}aa, transparent 58%)`,
-      palette[0],
-    ].join(", "),
-  } satisfies React.CSSProperties;
-
-  const fallback = (
-    <div
-      className={cn("relative min-h-[420px] w-full overflow-hidden", className)}
-      style={{ ...style, borderRadius }}
-      {...props}
-    >
-      <div
-        aria-hidden="true"
-        className="absolute inset-0"
-        style={staticBackground}
-      />
-    </div>
-  );
+  const trackPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    pointer.current.x = e.clientX - rect.left;
+    pointer.current.y = e.clientY - rect.top;
+  };
 
   return (
-    <WebGLErrorBoundary fallback={fallback}>
-      <div
-        ref={containerRef}
-        className={cn(
-          "relative min-h-[420px] w-full overflow-hidden",
-          className,
-        )}
-        style={{ ...style, borderRadius }}
-        {...props}
-      >
+    <div
+      ref={rootRef}
+      className={cn("relative isolate overflow-hidden", className)}
+      style={{ backgroundColor: background, ...style }}
+      onPointerEnter={(e) => {
+        trackPointer(e);
+        // Jump the swirl centre to the entry point instead of sliding in.
+        if (!pointer.current.inside) pointer.current.moved = true;
+        pointer.current.inside = true;
+        onPointerEnter?.(e);
+      }}
+      onPointerMove={(e) => {
+        trackPointer(e);
+        pointer.current.inside = true;
+        onPointerMove?.(e);
+      }}
+      onPointerLeave={(e) => {
+        pointer.current.inside = false;
+        onPointerLeave?.(e);
+      }}
+      {...props}
+    >
+      {supported ? (
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="absolute inset-0 block h-full w-full"
+        />
+      ) : (
         <div
           aria-hidden="true"
           className="absolute inset-0"
-          style={staticBackground}
+          style={{
+            // Static stand-in: a bright arc low in the frame over a blue haze.
+            background: `radial-gradient(120% 60% at 55% 115%, transparent 52%, ${color2} 58%, ${color1} 66%, transparent 85%), radial-gradient(60% 90% at 10% 80%, ${color1}, transparent 70%), ${background}`,
+            opacity: 0.9,
+          }}
         />
-        {!hasWebGLError && (
-          <canvas
-            ref={canvasRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 size-full"
-          />
-        )}
-      </div>
-    </WebGLErrorBoundary>
+      )}
+      {children ? <div className="relative h-full w-full">{children}</div> : null}
+    </div>
   );
 }
-
-export default AuroraFlow;
