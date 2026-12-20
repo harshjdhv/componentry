@@ -96,7 +96,7 @@ export default function KeyboardShortcutDemo() {
       installDependencies="lucide-react"
       installSourceCode={sourceCode}
       installSourceFilename="components/ui/mac-keyboard.tsx"
-      usageNote={installationNote}
+      installationNote={installationNote}
       props={[
         { name: "soundSrc", type: "string", default: '"/audio/key-press.wav"', description: "URL of a key-click audio asset. Supply your own file or an empty string to disable sound." },
         { name: "children", type: "React.ReactNode", description: "Optional custom MacKey children instead of the full keyboard layout." },

@@ -63,7 +63,6 @@ export async function LensClockDocs() {
       installDependencies="framer-motion"
       installSourceCode={sourceCode ?? "// Unable to load source code"}
       usageCode={usageCode}
-      usageNote="Without a theme prop the palette follows the dark class on an ancestor. Size it with a width class; everything inside scales with the card."
       examples={[
         {
           title: "Light and dark",

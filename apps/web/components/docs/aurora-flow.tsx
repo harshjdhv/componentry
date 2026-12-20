@@ -29,16 +29,6 @@ export async function AuroraFlowDocs() {
       installSourceCode={sourceCode}
       installSourceFilename="components/ui/aurora-flow.tsx"
       usageCode={<LiveCodeBlock defaultCode={basicUsageCode} />}
-      usageNote={
-        <p className="text-sm leading-6 text-muted-foreground">
-          The aurora fills its parent, so give the parent a height. It draws a
-          glowing contour of a slowly warped field, plus a few fading echoes
-          of it, at <code>resolution</code>% of the display size, so lower
-          values are faster and softer. It pauses offscreen and in hidden tabs,
-          and falls back to a static CSS glow without WebGL2. Light
-          backgrounds switch to an ink-style blend.
-        </p>
-      }
       fullWidthPreview
       unstyledPreview
       props={[

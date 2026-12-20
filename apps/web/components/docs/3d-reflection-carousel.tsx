@@ -56,20 +56,6 @@ export async function ThreeDReflectionCarouselDocs() {
       installSourceCode={sourceCode}
       installSourceFilename="components/ui/3d-reflection-carousel.tsx"
       usageCode={usageCode}
-      usageNote={
-        <p className="text-sm leading-6 text-muted-foreground">
-          Give the wrapper a height and supply your own images and optional
-          muted video loops. Use same-origin files or a host that allows CORS.
-          The preview uses loops from{" "}
-          <a
-            className="underline"
-            href="https://www.pexels.com/@googledeepmind/"
-          >
-            Google DeepMind on Pexels
-          </a>
-          . Reduced motion keeps the stills and disables automatic rotation.
-        </p>
-      }
       props={[
         {
           name: "items",
