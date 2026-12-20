@@ -10,6 +10,17 @@ const categoryOrder: ComponentCategory[] = [
   "Visual Effects",
 ]
 
+/** "[7]" after a section title: brackets a step dimmer than the number. Counted from the registry, so it never goes stale. */
+function SectionCount({ count }: { count: number }) {
+  return (
+    <span className="font-normal tabular-nums text-zinc-400 dark:text-docs-text-muted">
+      <span className="text-zinc-300 dark:text-zinc-600">[</span>
+      {count}
+      <span className="text-zinc-300 dark:text-zinc-600">]</span>
+    </span>
+  )
+}
+
 /** Every component, grouped by category, with a featured strip on top. Rendered at /docs/components. */
 export function ComponentsCatalog() {
   const allComponents = Object.values(components)
@@ -30,7 +41,7 @@ export function ComponentsCatalog() {
             Components
           </h1>
           <p className="mt-3 max-w-xl text-pretty text-[15.5px] leading-7 text-zinc-500 dark:text-docs-text-secondary">
-            All {allComponents.length} components. Hover a card to see it move, then open it for the code.
+            Animated React components to copy into your project and make your own. Hover a card to see it move.
           </p>
         </header>
 
@@ -40,7 +51,7 @@ export function ComponentsCatalog() {
           <section id="featured" data-section-title="Featured" className="mb-20 scroll-mt-24">
             <div className="mb-6 flex items-center justify-between gap-4">
               <h2 className="text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-docs-text">
-                Featured
+                Featured <SectionCount count={featured.length} />
               </h2>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[107.5rem]:grid-cols-4">
@@ -63,7 +74,7 @@ export function ComponentsCatalog() {
               <section key={category} id={category.toLowerCase().replace(/\s+/g, '-')} data-section-title={category} className="scroll-mt-24">
                 <div className="mb-6 flex items-center justify-between gap-4">
                   <h2 className="text-[20px] font-medium leading-7 tracking-[-0.02em] text-zinc-900 dark:text-docs-text">
-                    {category}
+                    {category} <SectionCount count={items.length} />
                   </h2>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[107.5rem]:grid-cols-4">
