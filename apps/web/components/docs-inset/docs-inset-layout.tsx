@@ -2,7 +2,6 @@ import type React from "react"
 
 import { InstallCommand } from "@/components/install-command"
 import { DocsPropsTable } from "@/components/docs-props-table"
-import { ComponentPagination } from "@/components/component-pagination"
 import { ComponentGuidance } from "@/components/component-guidance"
 import { Section } from "@/components/component-layout"
 import { BreadcrumbJsonLd } from "@/components/seo/breadcrumb-json-ld"
@@ -140,10 +139,8 @@ export async function DocsInsetLayout({
 
         <ComponentGuidance slug={slug} />
 
-        <div className="space-y-10">
-          <RelatedComponents slug={slug} />
-          <ComponentPagination currentSlug={slug} />
-        </div>
+        {/* Related components close the page; no prev/next pager, they already answer "what next". */}
+        <RelatedComponents slug={slug} />
       </div>
     </>
   )
