@@ -35,17 +35,25 @@ export function SiteHeader({ sidebarToggle, landingGutter, inset }: SiteHeaderPr
         setMobileNavOpen(false)
     }, [pathname])
 
+    // Hover fill for the desktop nav, measured from the hovered link. Mouse only:
+    // on touch it would stay stuck on the tapped item.
+    const [hover, setHover] = React.useState<{ x: number; width: number; visible: boolean; slide: boolean } | null>(null)
+    const onItemEnter = (event: React.PointerEvent<HTMLAnchorElement>) => {
+        if (event.pointerType !== "mouse") return
+        const { offsetLeft: x, offsetWidth: width } = event.currentTarget
+        setHover((prev) => ({ x, width, visible: true, slide: Boolean(prev?.visible) }))
+    }
+    const onNavLeave = () => setHover((prev) => (prev ? { ...prev, visible: false } : prev))
+
     const fullStars = `${new Intl.NumberFormat("en-US").format(stars)} stars`
     const navItems = [
         {
-            // Written docs (introduction, changelog…); components and MCP have their own items.
+            // Written docs (introduction, MCP, changelog…); components have their own item.
             href: "/docs/introduction",
             label: "Docs",
             active:
                 pathname === "/docs" ||
-                (pathname.startsWith("/docs/") &&
-                    !pathname.startsWith("/docs/components") &&
-                    !pathname.startsWith("/docs/mcp")),
+                (pathname.startsWith("/docs/") && !pathname.startsWith("/docs/components")),
         },
         {
             href: "/docs/components",
@@ -56,11 +64,6 @@ export function SiteHeader({ sidebarToggle, landingGutter, inset }: SiteHeaderPr
             href: "/blocks",
             label: "Blocks",
             active: pathname === "/blocks" || pathname.startsWith("/blocks/"),
-        },
-        {
-            href: "/docs/mcp",
-            label: "MCP",
-            active: pathname === "/docs/mcp",
         },
         {
             href: "/sponsors",
@@ -95,18 +98,31 @@ export function SiteHeader({ sidebarToggle, landingGutter, inset }: SiteHeaderPr
                         <ComponentryLogomark className="size-5 text-zinc-900 dark:text-white transition-opacity group-hover:opacity-80" />
                         <span className="text-[16px] font-semibold font-display tracking-tight text-zinc-900 dark:text-white">COMPONENTRY</span>
                     </Link>
-                    <nav className="hidden items-center gap-0.5 text-sm font-medium lg:flex">
+                    {/* Row values from the docs sidebar (DocsInsetSidebar): 30px tall, 14px regular,
+                        sidebar text tones and its hover fill; tighter 8px padding so the items sit closer. No current-page style; aria-current is for screen readers. */}
+                    <nav className="relative hidden items-center lg:flex" onPointerLeave={onNavLeave}>
+                        {/* One hover fill that slides between items, like a tabs indicator: it appears in
+                            place on entry, glides (position and width) item to item, and fades on leave. */}
+                        {hover && (
+                            <span
+                                aria-hidden
+                                style={{ transform: `translateX(${hover.x}px)`, width: hover.width }}
+                                className={cn(
+                                    "pointer-events-none absolute top-1/2 left-0 h-[30px] -mt-[15px] rounded-md bg-black/[0.035] dark:bg-white/[0.045]",
+                                    "transition-opacity duration-150 ease-out",
+                                    hover.slide &&
+                                        "motion-safe:transition-[transform,width,opacity] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)]",
+                                    !hover.visible && "opacity-0"
+                                )}
+                            />
+                        )}
                         {navItems.map((item) => (
                             <Link
                                 key={item.href}
                                 href={item.href}
                                 aria-current={item.active ? "page" : undefined}
-                                className={cn(
-                                    "inline-flex h-8 items-center px-1.5 transition-[color,opacity] duration-200 ease-out",
-                                    item.active
-                                        ? "text-foreground dark:text-docs-text"
-                                        : "text-foreground/55 hover:text-foreground/80 dark:text-docs-text-muted dark:hover:text-docs-text"
-                                )}
+                                onPointerEnter={onItemEnter}
+                                className="relative inline-flex h-[30px] items-center rounded-md px-2 text-[14px] leading-none text-zinc-600 outline-none transition-colors duration-150 ease-out hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 pointer-coarse:active:bg-black/[0.04] dark:text-docs-text dark:hover:text-white dark:pointer-coarse:active:bg-white/[0.05]"
                             >
                                 {item.label}
                             </Link>
@@ -169,7 +185,7 @@ export function SiteHeader({ sidebarToggle, landingGutter, inset }: SiteHeaderPr
                                 key={item.href}
                                 href={item.href}
                                 aria-current={item.active ? "page" : undefined}
-                                className="rounded-lg px-3 py-1.5 text-base aria-[current=page]:bg-accent"
+                                className="rounded-lg px-3 py-1.5 text-base hover:bg-accent"
                             >
                                 {item.label}
                             </Link>
