@@ -26,13 +26,6 @@ export async function AuroraFlowDocs() {
       installSourceCode={sourceCode}
       installSourceFilename="components/ui/aurora-flow.tsx"
       usageCode={<LiveCodeBlock defaultCode={basicUsageCode} />}
-      usageNote={
-        <p className="text-sm leading-6 text-muted-foreground">
-          Aurora Flow renders one WebGL quad, caps pixel density, pauses outside
-          the viewport, and draws only a static frame when reduced motion is
-          requested.
-        </p>
-      }
       fullWidthPreview
       unstyledPreview
       props={[

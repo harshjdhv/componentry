@@ -128,12 +128,6 @@ export async function Spiral3DSliderDocs() {
       installSourceCode={sourceCode}
       installSourceFilename="components/ui/spiral-3d-slider.tsx"
       usageCode={usageCode}
-      usageNote={
-        <p className="text-sm leading-6 text-muted-foreground">
-          Replace the example paths with your own local files or remote image
-          URLs. Every image should include meaningful alternative text.
-        </p>
-      }
       fullWidthPreview
       props={[
         {
