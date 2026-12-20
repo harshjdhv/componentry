@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "grain-flow",
+  "type": "registry:ui",
+  "title": "Grain Flow",
+  "description": "Component for grain-flow",
+  "dependencies": [
+    "framer-motion"
+  ],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/grain-flow.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { motion, useReducedMotion } from \"framer-motion\";\nimport type { ReactNode } from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nconst DEFAULT_COLORS = [\"#0f172a\", \"#1e1b4b\", \"#0e7490\", \"#7c3aed\", \"#db2777\"];\n\nconst NOISE_URL =\n  \"url(\\\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\\\")\";\n\ninterface GrainFlowProps {\n  /** Additional CSS classes for the wrapper. Give it a height. */\n  className?: string;\n  /** Colours blended into the slow rotating wash. */\n  colors?: string[];\n  /** Speed multiplier for the rotation. */\n  speed?: number;\n  /** Film grain strength from 0 to 1. */\n  grain?: number;\n  /** Content rendered above the wash. */\n  children?: ReactNode;\n}\n\nexport function GrainFlow({\n  className,\n  colors = DEFAULT_COLORS,\n  speed = 1,\n  grain = 0.45,\n  children,\n}: GrainFlowProps) {\n  const reduceMotion = useReducedMotion();\n  const palette = colors.length > 0 ? colors : DEFAULT_COLORS;\n  const first = palette[0] ?? \"#000000\";\n  const pace = Math.max(0.1, speed);\n  const stops = palette\n    .map((color, index) => `${color} ${(index / palette.length) * 100}%`)\n    .join(\", \");\n\n  return (\n    <div\n      className={cn(\n        \"relative isolate overflow-hidden rounded-xl bg-black\",\n        className\n      )}\n    >\n      <motion.div\n        aria-hidden=\"true\"\n        className=\"absolute -inset-[45%]\"\n        style={{\n          background: `conic-gradient(from 0deg, ${stops}, ${first} 100%)`,\n        }}\n        animate={reduceMotion ? undefined : { rotate: 360 }}\n        transition={{ duration: 28 / pace, repeat: Infinity, ease: \"linear\" }}\n      />\n      <div aria-hidden=\"true\" className=\"absolute inset-0 backdrop-blur-[70px]\" />\n      <div\n        aria-hidden=\"true\"\n        className=\"absolute inset-0\"\n        style={{\n          background:\n            \"radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.65) 100%)\",\n        }}\n      />\n      <motion.div\n        aria-hidden=\"true\"\n        className=\"absolute inset-0 mix-blend-overlay\"\n        style={{\n          backgroundImage: NOISE_URL,\n          backgroundSize: \"180px 180px\",\n          opacity: Math.max(0, Math.min(1, grain)),\n        }}\n        animate={\n          reduceMotion\n            ? undefined\n            : { backgroundPosition: [\"0px 0px\", \"180px 180px\"] }\n        }\n        transition={{\n          duration: 1.1 / pace,\n          repeat: Infinity,\n          ease: \"linear\",\n        }}\n      />\n      {children ? <div className=\"relative z-10\">{children}</div> : null}\n    </div>\n  );\n}\n"
+    }
+  ]
+}

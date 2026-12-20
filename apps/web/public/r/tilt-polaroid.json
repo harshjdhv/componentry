@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "tilt-polaroid",
+  "type": "registry:ui",
+  "title": "Tilt Polaroid",
+  "description": "Component for tilt-polaroid",
+  "dependencies": [
+    "framer-motion"
+  ],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/tilt-polaroid.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from \"framer-motion\";\nimport type { PointerEvent } from \"react\";\nimport { cn } from \"@/lib/utils\";\n\ninterface TiltPolaroidProps {\n  /** Image URL shown in the photo window. */\n  image: string;\n  /** Alt text for the image. */\n  alt?: string;\n  /** Caption written under the photo. */\n  caption?: string;\n  /** Maximum tilt in degrees on each axis. */\n  maxTilt?: number;\n  /** Additional CSS classes for the card. */\n  className?: string;\n}\n\nexport function TiltPolaroid({\n  image,\n  alt = \"\",\n  caption,\n  maxTilt = 12,\n  className,\n}: TiltPolaroidProps) {\n  const reduceMotion = useReducedMotion();\n  const px = useMotionValue(0);\n  const py = useMotionValue(0);\n  const rotateX = useSpring(useTransform(py, [-0.5, 0.5], [maxTilt, -maxTilt]), {\n    stiffness: 220,\n    damping: 22,\n  });\n  const rotateY = useSpring(useTransform(px, [-0.5, 0.5], [-maxTilt, maxTilt]), {\n    stiffness: 220,\n    damping: 22,\n  });\n  const glareX = useTransform(px, [-0.5, 0.5], [\"15%\", \"85%\"]);\n  const glareY = useTransform(py, [-0.5, 0.5], [\"15%\", \"85%\"]);\n\n  const handleMove = (event: PointerEvent<HTMLDivElement>) => {\n    if (reduceMotion) return;\n    const rect = event.currentTarget.getBoundingClientRect();\n    px.set((event.clientX - rect.left) / rect.width - 0.5);\n    py.set((event.clientY - rect.top) / rect.height - 0.5);\n  };\n  const reset = () => {\n    px.set(0);\n    py.set(0);\n  };\n\n  return (\n    <motion.div\n      onPointerMove={handleMove}\n      onPointerLeave={reset}\n      style={{\n        rotateX,\n        rotateY,\n        transformPerspective: 900,\n        transformStyle: \"preserve-3d\",\n      }}\n      className={cn(\n        \"relative w-[220px] rounded-[6px] bg-[#f5f1e8] p-[10px] pb-[46px] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]\",\n        className\n      )}\n    >\n      <div className=\"relative aspect-square overflow-hidden rounded-[3px] bg-muted\">\n        <img\n          src={image}\n          alt={alt}\n          draggable={false}\n          className=\"h-full w-full select-none object-cover\"\n        />\n        <motion.div\n          aria-hidden=\"true\"\n          className=\"pointer-events-none absolute inset-0 mix-blend-soft-light\"\n          style={{\n            background: `radial-gradient(circle at ${glareX} ${glareY}, rgba(255,255,255,0.85), transparent 55%)`,\n          }}\n        />\n      </div>\n      <p className=\"absolute inset-x-0 bottom-[12px] px-2 text-center font-serif text-[15px] leading-none italic text-[#2a2622]\">\n        {caption ?? \"\"}\n      </p>\n    </motion.div>\n  );\n}\n"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "neon-mesh",
+  "type": "registry:ui",
+  "title": "Neon Mesh",
+  "description": "Component for neon-mesh",
+  "dependencies": [
+    "framer-motion"
+  ],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/neon-mesh.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { motion, useReducedMotion } from \"framer-motion\";\nimport type { ReactNode } from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nconst DEFAULT_COLORS = [\"#7c3aed\", \"#06b6d4\", \"#f43f5e\", \"#a3e635\"];\n\ninterface Blob {\n  top?: string;\n  right?: string;\n  bottom?: string;\n  left?: string;\n  size: string;\n}\n\nconst BLOBS: Blob[] = [\n  { top: \"-18%\", left: \"-10%\", size: \"62%\" },\n  { top: \"-22%\", right: \"-12%\", size: \"54%\" },\n  { bottom: \"-20%\", left: \"6%\", size: \"58%\" },\n  { bottom: \"-24%\", right: \"-8%\", size: \"52%\" },\n];\n\ninterface NeonMeshProps {\n  /** Additional CSS classes for the wrapper. Give it a height. */\n  className?: string;\n  /** Colours of the drifting light blobs. */\n  colors?: string[];\n  /** Speed multiplier for the drift. */\n  speed?: number;\n  /** Content rendered above the mesh. */\n  children?: ReactNode;\n}\n\nexport function NeonMesh({\n  className,\n  colors = DEFAULT_COLORS,\n  speed = 1,\n  children,\n}: NeonMeshProps) {\n  const reduceMotion = useReducedMotion();\n  const palette = colors.length > 0 ? colors : DEFAULT_COLORS;\n  const pace = Math.max(0.1, speed);\n\n  return (\n    <div\n      className={cn(\n        \"relative isolate overflow-hidden rounded-xl bg-[#05060a]\",\n        className\n      )}\n    >\n      <div aria-hidden=\"true\" className=\"absolute inset-0\">\n        {BLOBS.map((blob, index) => {\n          const { size, ...placement } = blob;\n          const color = palette[index % palette.length] ?? DEFAULT_COLORS[0];\n          const duration = (11 + index * 2.5) / pace;\n          return (\n            <motion.div\n              key={index}\n              className=\"absolute rounded-full opacity-60 mix-blend-screen blur-[70px]\"\n              style={{\n                ...placement,\n                width: size,\n                height: size,\n                background: color,\n              }}\n              animate={\n                reduceMotion\n                  ? undefined\n                  : {\n                      x: [\"0%\", index % 2 === 0 ? \"18%\" : \"-16%\", \"0%\"],\n                      y: [\"0%\", index % 2 === 0 ? \"-14%\" : \"16%\", \"0%\"],\n                      scale: [1, 1.18, 1],\n                    }\n              }\n              transition={{\n                duration,\n                repeat: Infinity,\n                ease: \"easeInOut\",\n              }}\n            />\n          );\n        })}\n        <div className=\"absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_10%,rgba(5,6,10,0.7)_100%)]\" />\n      </div>\n      {children ? <div className=\"relative z-10\">{children}</div> : null}\n    </div>\n  );\n}\n"
+    }
+  ]
+}

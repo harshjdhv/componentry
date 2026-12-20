@@ -208,6 +208,86 @@ export const components: Record<string, ComponentMetadata> = {
       "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/text-animations/cursordrivenparticletypography.webm",
   },
   // Components
+  "scramble-text": {
+    title: "Scramble Text",
+    description:
+      "Text that decodes itself from a stream of random glyphs, landing letter by letter on the final line.",
+    category: "Text Animations",
+    slug: "scramble-text",
+    addedAt: "2026-12-21",
+  },
+  "roll-counter": {
+    title: "Roll Counter",
+    description:
+      "Numbers that count up and settle with rolling digits, like a mechanical counter coming to rest.",
+    category: "Text Animations",
+    slug: "roll-counter",
+    addedAt: "2026-12-21",
+  },
+  "curved-type": {
+    title: "Curved Type",
+    description:
+      "Text set on a true circular arc, each character rotated to follow the curve.",
+    category: "Text Animations",
+    slug: "curved-type",
+    addedAt: "2026-12-21",
+  },
+  "neon-mesh": {
+    title: "Neon Mesh",
+    description:
+      "A drifting mesh of blurred neon colour blobs behind your content.",
+    category: "Hero Backgrounds",
+    slug: "neon-mesh",
+    addedAt: "2026-12-21",
+  },
+  "grain-flow": {
+    title: "Grain Flow",
+    description:
+      "A slowly turning colour wash with stepped film grain over the top.",
+    category: "Hero Backgrounds",
+    slug: "grain-flow",
+    addedAt: "2026-12-21",
+  },
+  "sunbeam": {
+    title: "Sunbeam",
+    description:
+      "Warm shafts of light that sway and flicker across a dark scene.",
+    category: "Hero Backgrounds",
+    slug: "sunbeam",
+    addedAt: "2026-12-21",
+  },
+  "pixel-loader": {
+    title: "Pixel Loader",
+    description:
+      "A square grid of tiles pulsing in a diagonal wave.",
+    category: "Components",
+    slug: "pixel-loader",
+    addedAt: "2026-12-21",
+  },
+  "hover-trail": {
+    title: "Hover Trail",
+    description:
+      "Fading dots that trail behind the pointer inside any container.",
+    category: "Visual Effects",
+    slug: "hover-trail",
+    addedAt: "2026-12-21",
+  },
+  "tilt-polaroid": {
+    title: "Tilt Polaroid",
+    description:
+      "A polaroid-style photo card that tilts toward the pointer with a shifting glare.",
+    category: "Components",
+    slug: "tilt-polaroid",
+    addedAt: "2026-12-21",
+  },
+  "media-accordion": {
+    title: "Media Accordion",
+    description:
+      "A row of image panels that open on hover or focus to reveal their caption.",
+    category: "Components",
+    slug: "media-accordion",
+    addedAt: "2026-12-21",
+  },
   "circuit-board": {
     title: "Circuit Board",
     description:

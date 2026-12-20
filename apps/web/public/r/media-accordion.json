@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "media-accordion",
+  "type": "registry:ui",
+  "title": "Media Accordion",
+  "description": "Component for media-accordion",
+  "dependencies": [],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/media-accordion.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { useState } from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport interface MediaAccordionItem {\n  /** Unique value for the panel. */\n  id: string;\n  /** Panel title. */\n  title: string;\n  /** Short line revealed when the panel opens. */\n  description?: string;\n  /** Background image URL for the panel. */\n  image: string;\n  /** Alt text for the background image. */\n  alt?: string;\n}\n\ninterface MediaAccordionProps {\n  /** Panels shown from left to right. */\n  items: MediaAccordionItem[];\n  /** Additional CSS classes for the wrapper. */\n  className?: string;\n  /** Index of the panel open on first render. */\n  defaultIndex?: number;\n}\n\nexport function MediaAccordion({\n  items,\n  className,\n  defaultIndex = 0,\n}: MediaAccordionProps) {\n  const [active, setActive] = useState(defaultIndex);\n\n  return (\n    <div className={cn(\"flex h-[380px] w-full gap-2\", className)}>\n      {items.map((item, index) => {\n        const isActive = index === active;\n        return (\n          <button\n            key={item.id}\n            type=\"button\"\n            onPointerEnter={() => setActive(index)}\n            onFocus={() => setActive(index)}\n            onClick={() => setActive(index)}\n            aria-expanded={isActive}\n            className={cn(\n              \"group relative min-w-0 overflow-hidden rounded-2xl text-left outline-none transition-[flex] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-2 focus-visible:ring-ring\",\n              isActive ? \"flex-[3]\" : \"flex-1\"\n            )}\n          >\n            <img\n              src={item.image}\n              alt={item.alt ?? item.title}\n              draggable={false}\n              className={cn(\n                \"absolute inset-0 h-full w-full select-none object-cover transition-transform duration-700\",\n                isActive ? \"scale-105\" : \"scale-100\"\n              )}\n            />\n            <span\n              aria-hidden=\"true\"\n              className={cn(\n                \"absolute inset-0 bg-gradient-to-t transition-opacity duration-500\",\n                isActive\n                  ? \"from-black/80 via-black/25 to-transparent opacity-100\"\n                  : \"from-black/75 to-black/20 opacity-90\"\n              )}\n            />\n            <span className=\"absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4\">\n              <span className=\"text-base font-semibold text-white drop-shadow-sm\">\n                {item.title}\n              </span>\n              {item.description ? (\n                <span\n                  className=\"overflow-hidden text-sm text-white/85 transition-all duration-500\"\n                  style={{\n                    maxHeight: isActive ? \"4.5rem\" : \"0rem\",\n                    opacity: isActive ? 1 : 0,\n                  }}\n                >\n                  {item.description}\n                </span>\n              ) : null}\n            </span>\n          </button>\n        );\n      })}\n    </div>\n  );\n}\n"
+    }
+  ]
+}

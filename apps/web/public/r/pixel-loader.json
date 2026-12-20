@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "pixel-loader",
+  "type": "registry:ui",
+  "title": "Pixel Loader",
+  "description": "Component for pixel-loader",
+  "dependencies": [
+    "framer-motion"
+  ],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/pixel-loader.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { motion, useReducedMotion } from \"framer-motion\";\nimport { cn } from \"@/lib/utils\";\n\ninterface PixelLoaderProps {\n  /** Accessible label announced to screen readers. */\n  label?: string;\n  /** Tiles per row and column, 2 to 8. */\n  size?: number;\n  /** Optional text rendered under the grid. */\n  text?: string;\n  /** Additional CSS classes for the wrapper. */\n  className?: string;\n}\n\nexport function PixelLoader({\n  label = \"Loading\",\n  size = 5,\n  text,\n  className,\n}: PixelLoaderProps) {\n  const reduceMotion = useReducedMotion();\n  const grid = Math.max(2, Math.min(8, Math.round(size)));\n  const span = grid * 2 - 2;\n\n  return (\n    <span\n      role=\"status\"\n      aria-label={label}\n      className={cn(\n        \"inline-flex flex-col items-center gap-4 text-foreground\",\n        className\n      )}\n    >\n      <span\n        aria-hidden=\"true\"\n        className=\"grid\"\n        style={{\n          gridTemplateColumns: `repeat(${grid}, 0.72rem)`,\n          gap: \"0.3rem\",\n        }}\n      >\n        {Array.from({ length: grid * grid }).map((_, index) => {\n          const row = Math.floor(index / grid);\n          const column = index % grid;\n          const delay = span > 0 ? ((row + column) / span) * 0.9 : 0;\n          return (\n            <motion.span\n              key={index}\n              className=\"size-[0.72rem] rounded-[0.14rem] bg-foreground\"\n              initial={{ opacity: 0.1 }}\n              animate={reduceMotion ? { opacity: 0.55 } : { opacity: [0.1, 1, 0.1] }}\n              transition={\n                reduceMotion\n                  ? undefined\n                  : { duration: 1.5, delay, repeat: Infinity, ease: \"easeInOut\" }\n              }\n            />\n          );\n        })}\n      </span>\n      {text ? (\n        <span className=\"text-sm font-medium tracking-wide text-muted-foreground\">\n          {text}\n        </span>\n      ) : null}\n    </span>\n  );\n}\n"
+    }
+  ]
+}

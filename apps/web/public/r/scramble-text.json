@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "scramble-text",
+  "type": "registry:ui",
+  "title": "Scramble Text",
+  "description": "Component for scramble-text",
+  "dependencies": [
+    "framer-motion"
+  ],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/scramble-text.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { useReducedMotion } from \"framer-motion\";\nimport { useEffect, useMemo, useRef, useState } from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nconst DEFAULT_GLYPHS = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@!?\";\n\ninterface ScrambleTextProps {\n  /** Final text the line decodes to. Changing it replays the decode. */\n  text: string;\n  /** Additional CSS classes for the text element. */\n  className?: string;\n  /** Characters used while a letter is still scrambled. */\n  glyphs?: string;\n  /** Total decode time in milliseconds. */\n  duration?: number;\n  /** Milliseconds before the decode starts. */\n  delay?: number;\n  /** Milliseconds a scrambled letter waits before drawing a new glyph. */\n  frameRate?: number;\n}\n\nexport function ScrambleText({\n  text,\n  className,\n  glyphs = DEFAULT_GLYPHS,\n  duration = 900,\n  delay = 0,\n  frameRate = 55,\n}: ScrambleTextProps) {\n  const reduceMotion = useReducedMotion();\n  const finalChars = useMemo(() => Array.from(text), [text]);\n  const [display, setDisplay] = useState(text);\n  const randomRef = useRef<string[]>([]);\n\n  useEffect(() => {\n    if (reduceMotion || finalChars.length === 0) {\n      setDisplay(text);\n      return;\n    }\n\n    const pool = Array.from(glyphs || DEFAULT_GLYPHS);\n    if (pool.length === 0) {\n      setDisplay(text);\n      return;\n    }\n\n    const fillRandom = (count: number) => {\n      const next: string[] = [];\n      for (let i = 0; i < count; i++) {\n        next.push(pool[Math.floor(Math.random() * pool.length)] ?? \" \");\n      }\n      randomRef.current = next;\n    };\n\n    fillRandom(finalChars.length);\n\n    const start = performance.now() + delay;\n    let lastGlyphAt = 0;\n    let raf = 0;\n\n    const revealAt = finalChars.map((char, index) => {\n      if (char === \" \") return 0;\n      const fraction =\n        finalChars.length <= 1 ? 1 : index / (finalChars.length - 1);\n      return fraction * duration * 0.62;\n    });\n\n    const tick = (now: number) => {\n      if (now < start) {\n        raf = requestAnimationFrame(tick);\n        return;\n      }\n      const elapsed = now - start;\n      if (now - lastGlyphAt >= frameRate) {\n        fillRandom(finalChars.length);\n        lastGlyphAt = now;\n      }\n      if (elapsed >= duration) {\n        setDisplay(text);\n        return;\n      }\n      const out = finalChars.map((char, index) => {\n        if (char === \" \") return \" \";\n        const reveal = (revealAt[index] ?? 0) + duration * 0.38;\n        return elapsed >= reveal ? char : (randomRef.current[index] ?? char);\n      });\n      setDisplay(out.join(\"\"));\n      raf = requestAnimationFrame(tick);\n    };\n\n    raf = requestAnimationFrame(tick);\n    return () => cancelAnimationFrame(raf);\n  }, [finalChars, text, glyphs, duration, delay, frameRate, reduceMotion]);\n\n  return (\n    <span\n      role=\"text\"\n      aria-label={text}\n      className={cn(\"inline-block whitespace-pre-wrap\", className)}\n    >\n      <span aria-hidden=\"true\">{display}</span>\n    </span>\n  );\n}\n"
+    }
+  ]
+}
