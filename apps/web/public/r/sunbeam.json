@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "sunbeam",
+  "type": "registry:ui",
+  "title": "Sunbeam",
+  "description": "Component for sunbeam",
+  "dependencies": [
+    "framer-motion"
+  ],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/sunbeam.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { motion, useReducedMotion } from \"framer-motion\";\nimport type { ReactNode } from \"react\";\nimport { cn } from \"@/lib/utils\";\n\ninterface SunbeamProps {\n  /** Additional CSS classes for the wrapper. Give it a height. */\n  className?: string;\n  /** Number of light shafts, 1 to 12. */\n  beams?: number;\n  /** Overall brightness, 0 to 1. */\n  intensity?: number;\n  /** Drift speed multiplier. */\n  speed?: number;\n  /** Content rendered above the light. */\n  children?: ReactNode;\n}\n\nexport function Sunbeam({\n  className,\n  beams = 5,\n  intensity = 0.6,\n  speed = 1,\n  children,\n}: SunbeamProps) {\n  const reduceMotion = useReducedMotion();\n  const count = Math.max(1, Math.min(12, Math.round(beams)));\n  const strength = Math.max(0, Math.min(1, intensity));\n  const pace = Math.max(0.2, speed);\n\n  return (\n    <div\n      className={cn(\n        \"relative isolate overflow-hidden rounded-xl bg-[#07090d]\",\n        className\n      )}\n    >\n      <div aria-hidden=\"true\" className=\"absolute inset-0\">\n        <div className=\"absolute -top-1/4 left-1/2 h-1/2 w-[140%] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(255,236,190,0.4),transparent_70%)]\" />\n        {Array.from({ length: count }).map((_, index) => {\n          const left = ((index + 0.5) / count) * 100;\n          const duration = (9 + ((index * 3) % 5)) / pace;\n          const delay = (index * 0.9) % 4;\n          return (\n            <motion.div\n              key={index}\n              className=\"absolute -top-1/3 h-[170%] w-[7%] origin-top rotate-[24deg] bg-gradient-to-b from-[rgba(255,240,200,0.7)] via-[rgba(255,220,150,0.18)] to-transparent blur-xl\"\n              style={{ left: `${left}%`, opacity: strength * 0.8 }}\n              animate={\n                reduceMotion\n                  ? undefined\n                  : {\n                      opacity: [\n                        strength * 0.25,\n                        strength * 0.85,\n                        strength * 0.3,\n                      ],\n                      x: [\"-6%\", \"6%\", \"-6%\"],\n                    }\n              }\n              transition={{\n                duration,\n                delay,\n                repeat: Infinity,\n                ease: \"easeInOut\",\n              }}\n            />\n          );\n        })}\n      </div>\n      {children ? <div className=\"relative z-10\">{children}</div> : null}\n    </div>\n  );\n}\n"
+    }
+  ]
+}

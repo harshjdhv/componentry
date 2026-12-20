@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "hover-trail",
+  "type": "registry:ui",
+  "title": "Hover Trail",
+  "description": "Component for hover-trail",
+  "dependencies": [
+    "framer-motion"
+  ],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/hover-trail.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { AnimatePresence, motion, useReducedMotion } from \"framer-motion\";\nimport {\n  useCallback,\n  useEffect,\n  useRef,\n  useState,\n  type PointerEvent,\n  type ReactNode,\n} from \"react\";\nimport { cn } from \"@/lib/utils\";\n\ninterface TrailPoint {\n  id: number;\n  x: number;\n  y: number;\n}\n\ninterface HoverTrailProps {\n  /** Additional CSS classes for the wrapper. Give it a height. */\n  className?: string;\n  /** Content rendered inside the interactive area. */\n  children?: ReactNode;\n  /** Colour of each fading dot. Defaults to the text colour. */\n  color?: string;\n  /** Maximum number of dots kept on the trail. */\n  length?: number;\n  /** Diameter of a dot in pixels. */\n  size?: number;\n  /** How long a dot takes to fade, in milliseconds. */\n  life?: number;\n}\n\nexport function HoverTrail({\n  className,\n  children,\n  color,\n  length = 16,\n  size = 26,\n  life = 650,\n}: HoverTrailProps) {\n  const reduceMotion = useReducedMotion();\n  const [points, setPoints] = useState<TrailPoint[]>([]);\n  const idRef = useRef(0);\n  const lastRef = useRef(0);\n  const timers = useRef<number[]>([]);\n  const max = Math.max(1, Math.round(length));\n\n  useEffect(() => {\n    return () => {\n      timers.current.forEach((id) => window.clearTimeout(id));\n      timers.current = [];\n    };\n  }, []);\n\n  const handlePointerMove = useCallback(\n    (event: PointerEvent<HTMLDivElement>) => {\n      if (reduceMotion) return;\n      const now = performance.now();\n      if (now - lastRef.current < 30) return;\n      lastRef.current = now;\n      const rect = event.currentTarget.getBoundingClientRect();\n      const point: TrailPoint = {\n        id: idRef.current++,\n        x: event.clientX - rect.left,\n        y: event.clientY - rect.top,\n      };\n      setPoints((prev) => [...prev.slice(-(max - 1)), point]);\n      const timer = window.setTimeout(() => {\n        setPoints((prev) => prev.filter((item) => item.id !== point.id));\n      }, life);\n      timers.current.push(timer);\n    },\n    [life, max, reduceMotion]\n  );\n\n  return (\n    <div\n      onPointerMove={handlePointerMove}\n      onPointerLeave={() => setPoints([])}\n      className={cn(\n        \"relative isolate cursor-crosshair overflow-hidden rounded-xl bg-card\",\n        className\n      )}\n    >\n      {children ? <div className=\"relative z-10\">{children}</div> : null}\n      <AnimatePresence>\n        {points.map((point) => (\n          <motion.span\n            key={point.id}\n            aria-hidden=\"true\"\n            className=\"pointer-events-none absolute z-20 rounded-full mix-blend-screen\"\n            style={{\n              left: point.x,\n              top: point.y,\n              width: size,\n              height: size,\n              marginLeft: -size / 2,\n              marginTop: -size / 2,\n              background: color ?? \"currentColor\",\n            }}\n            initial={{ scale: 0.3, opacity: 0.7 }}\n            animate={{ scale: 1, opacity: 0.28 }}\n            exit={{ scale: 0, opacity: 0 }}\n            transition={{ duration: 0.35, ease: \"easeOut\" }}\n          />\n        ))}\n      </AnimatePresence>\n    </div>\n  );\n}\n"
+    }
+  ]
+}

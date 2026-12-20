@@ -58,6 +58,46 @@ const docsImportMap: Record<
     import("@/components/docs/scroll-based-velocity").then((m) => ({
       default: m.ScrollBasedVelocityDocs,
     })),
+  "scramble-text": () =>
+    import("@/components/docs/scramble-text").then((m) => ({
+      default: m.ScrambleTextDocs,
+    })),
+  "roll-counter": () =>
+    import("@/components/docs/roll-counter").then((m) => ({
+      default: m.RollCounterDocs,
+    })),
+  "curved-type": () =>
+    import("@/components/docs/curved-type").then((m) => ({
+      default: m.CurvedTypeDocs,
+    })),
+  "neon-mesh": () =>
+    import("@/components/docs/neon-mesh").then((m) => ({
+      default: m.NeonMeshDocs,
+    })),
+  "grain-flow": () =>
+    import("@/components/docs/grain-flow").then((m) => ({
+      default: m.GrainFlowDocs,
+    })),
+  "sunbeam": () =>
+    import("@/components/docs/sunbeam").then((m) => ({
+      default: m.SunbeamDocs,
+    })),
+  "pixel-loader": () =>
+    import("@/components/docs/pixel-loader").then((m) => ({
+      default: m.PixelLoaderDocs,
+    })),
+  "hover-trail": () =>
+    import("@/components/docs/hover-trail").then((m) => ({
+      default: m.HoverTrailDocs,
+    })),
+  "tilt-polaroid": () =>
+    import("@/components/docs/tilt-polaroid").then((m) => ({
+      default: m.TiltPolaroidDocs,
+    })),
+  "media-accordion": () =>
+    import("@/components/docs/media-accordion").then((m) => ({
+      default: m.MediaAccordionDocs,
+    })),
   "circuit-board": () =>
     import("@/components/docs/circuit-board").then((m) => ({
       default: m.CircuitBoardDocs,

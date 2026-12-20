@@ -226,6 +226,46 @@
       "type": "registry:ui"
     },
     {
+      "name": "scramble-text",
+      "type": "registry:ui"
+    },
+    {
+      "name": "roll-counter",
+      "type": "registry:ui"
+    },
+    {
+      "name": "curved-type",
+      "type": "registry:ui"
+    },
+    {
+      "name": "neon-mesh",
+      "type": "registry:ui"
+    },
+    {
+      "name": "grain-flow",
+      "type": "registry:ui"
+    },
+    {
+      "name": "sunbeam",
+      "type": "registry:ui"
+    },
+    {
+      "name": "pixel-loader",
+      "type": "registry:ui"
+    },
+    {
+      "name": "hover-trail",
+      "type": "registry:ui"
+    },
+    {
+      "name": "tilt-polaroid",
+      "type": "registry:ui"
+    },
+    {
+      "name": "media-accordion",
+      "type": "registry:ui"
+    },
+    {
       "name": "gradient-hero-01",
       "type": "registry:block"
     },

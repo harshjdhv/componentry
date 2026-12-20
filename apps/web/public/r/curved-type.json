@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "curved-type",
+  "type": "registry:ui",
+  "title": "Curved Type",
+  "description": "Component for curved-type",
+  "dependencies": [],
+  "devDependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "components/ui/curved-type.tsx",
+      "type": "registry:ui",
+      "content": "\"use client\";\n\nimport { useMemo } from \"react\";\nimport { cn } from \"@/lib/utils\";\n\ninterface CurvedTypeProps {\n  /** Text to bend along the arc. */\n  text: string;\n  /** Additional CSS classes for the wrapper; set the font size here. */\n  className?: string;\n  /** Total angle the line spans, in degrees. */\n  curve?: number;\n  /** Which way the line bends. */\n  direction?: \"rise\" | \"dip\";\n  /** Distance between character centres, in em. */\n  spacing?: number;\n}\n\nexport function CurvedType({\n  text,\n  className,\n  curve = 90,\n  direction = \"rise\",\n  spacing = 0.68,\n}: CurvedTypeProps) {\n  const chars = useMemo(() => Array.from(text), [text]);\n  const count = chars.length;\n\n  if (count === 0) {\n    return null;\n  }\n\n  const step = count > 1 ? curve / (count - 1) : 0;\n  const stepRad = (step * Math.PI) / 180;\n  const radius =\n    stepRad > 0.0001\n      ? spacing / (2 * Math.sin(stepRad / 2))\n      : spacing;\n  const halfAngle = (((count - 1) * step) * Math.PI) / 360;\n  const drop = radius * (1 - Math.cos(halfAngle));\n  const width = 2 * radius * Math.sin(halfAngle) + spacing;\n  const height = drop + 1.35;\n  const pad = 0.12;\n\n  return (\n    <span\n      role=\"img\"\n      aria-label={text}\n      className={cn(\n        \"relative inline-block select-none whitespace-nowrap leading-none\",\n        className\n      )}\n      style={{ width: `${width}em`, height: `${height}em` }}\n    >\n      {chars.map((char, index) => {\n        const theta = ((index - (count - 1) / 2) * step * Math.PI) / 180;\n        const x = radius * Math.sin(theta);\n        const lift = radius * (1 - Math.cos(theta));\n        const y =\n          direction === \"dip\" ? drop - lift + pad : lift + pad;\n        const rotate =\n          direction === \"dip\" ? -theta * (180 / Math.PI) : theta * (180 / Math.PI);\n        return (\n          <span\n            key={`${index}-${char}`}\n            aria-hidden=\"true\"\n            className=\"absolute top-0 left-1/2 inline-block\"\n            style={{\n              transform: `translateX(-50%) translate(${x}em, ${y}em) rotate(${rotate}deg)`,\n              transformOrigin: \"50% 50%\",\n            }}\n          >\n            {char === \" \" ? \"\\u00A0\" : char}\n          </span>\n        );\n      })}\n    </span>\n  );\n}\n"
+    }
+  ]
+}
