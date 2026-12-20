@@ -16,8 +16,8 @@ export type Sponsor = {
 }
 
 /**
- * Sponsors shown in the docs side column, by tier. Add an entry to fill a slot;
- * unfilled slots render as "Your logo here" and link to /sponsors.
+ * Sponsors shown in the docs side column (every docs page), by tier. Add an entry to
+ * fill a slot; unfilled slots render as "Your logo here" and link to /sponsors.
  */
 export const docsSponsors: { main: Sponsor[]; supporter: Sponsor[] } = {
   main: [],
