@@ -34,7 +34,7 @@ export function ComponentsCatalog() {
           </p>
         </header>
 
-        {/* Three across from 1400px (87.5rem, same unit as sm: so it sorts after it). */}
+        {/* No right rail here: three across from 1280px, four from 1720px (rem so they sort after sm:). */}
         {/* ── Featured (video previews only) ── */}
         {featured.length > 0 && (
           <section id="featured" data-section-title="Featured" className="mb-20 scroll-mt-24">
@@ -43,7 +43,7 @@ export function ComponentsCatalog() {
                 Featured
               </h2>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[87.5rem]:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[107.5rem]:grid-cols-4">
               {featured.map((component, i) => (
                 <ComponentCard
                   key={component.slug}
@@ -66,7 +66,7 @@ export function ComponentsCatalog() {
                     {category}
                   </h2>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[87.5rem]:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[107.5rem]:grid-cols-4">
                   {items.map((component, i) => (
                     <ComponentCard
                       key={component.slug}
