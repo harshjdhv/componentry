@@ -3,7 +3,6 @@
 import React from "react"
 import { landingGutterClass } from "@/components/landing/landing-frame"
 import { SiteHeader } from "@/components/site-header"
-import { Footer } from "@/components/footer"
 
 export default function PrivacyPolicyPage() {
   return (
@@ -84,7 +83,6 @@ export default function PrivacyPolicyPage() {
         </div>
       </main>
 
-      <Footer />
     </div>
   )
 }
