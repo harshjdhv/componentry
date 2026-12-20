@@ -38,7 +38,7 @@ export default function DocsIntroductionPage() {
           <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-docs-text">
             Introduction
           </h1>
-          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-docs-text-secondary">
+          <p className="mt-3 text-pretty text-[17px] leading-7 text-zinc-500 dark:text-docs-text-secondary">
             Animated components you can copy and own – built on Tailwind and Motion.
           </p>
         </header>

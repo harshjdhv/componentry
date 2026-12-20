@@ -112,7 +112,7 @@ export default function DocsChangelogPage() {
           <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-0.03em] text-zinc-900 sm:text-[38px] dark:text-docs-text">
             Changelog
           </h1>
-          <p className="mt-3 text-pretty text-[17px] leading-8 text-zinc-500 dark:text-docs-text-secondary">
+          <p className="mt-3 text-pretty text-[17px] leading-7 text-zinc-500 dark:text-docs-text-secondary">
             New components, improvements and fixes, month by month. {shipped} components shipped since
             launch in December 2025.
           </p>
