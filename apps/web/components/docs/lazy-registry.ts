@@ -154,6 +154,10 @@ const docsImportMap: Record<
     import("@/components/docs/letter-cascade").then((m) => ({
       default: m.LetterCascadeDocs,
     })),
+  "split-flap": () =>
+    import("@/components/docs/split-flap").then((m) => ({
+      default: m.SplitFlapDocs,
+    })),
   "text-repel": () =>
     import("@/components/docs/text-repel").then((m) => ({
       default: m.TextRepelDocs,
