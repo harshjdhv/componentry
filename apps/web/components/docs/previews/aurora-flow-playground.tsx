@@ -63,7 +63,6 @@ const controls = {
     brightness: [1, 0.5, 1.5, 0.05] as Slider,
     layers: [6, 3, 7, 1] as Slider,
     borderRadius: [0, 0, 64, 1] as Slider,
-    _collapsed: true,
   },
   flow: {
     speed: [1, 0, 3, 0.05] as Slider,
@@ -71,14 +70,12 @@ const controls = {
     flowScale: [1, 0.35, 2.5, 0.05] as Slider,
     flowStrength: [1, 0, 2, 0.05] as Slider,
     flowDirection: [-18, -180, 180, 1] as Slider,
-    _collapsed: true,
   },
   interaction: {
     pointerInteraction: true,
     pointerStrength: [0.7, 0, 1.5, 0.05] as Slider,
     scrollInteraction: false,
     parallaxStrength: [0.5, 0, 1.5, 0.05] as Slider,
-    _collapsed: true,
   },
   light: {
     lighting: true,
@@ -87,7 +84,6 @@ const controls = {
     lightingSpeed: [0.8, 0, 2, 0.05] as Slider,
     ambientGlow: true,
     ambientOpacity: [0.7, 0, 1.5, 0.05] as Slider,
-    _collapsed: true,
   },
   atmosphere: {
     grain: true,
@@ -97,7 +93,6 @@ const controls = {
     noiseScale: [1, 0.4, 3, 0.05] as Slider,
     vignette: true,
     vignetteStrength: [0.55, 0, 1.5, 0.05] as Slider,
-    _collapsed: true,
   },
 };
 
