@@ -1,6 +1,6 @@
-import { DocsInsetLayout } from "@/components/docs-inset/docs-inset-layout"
-import { LiveCodeBlock } from "@/components/live-code-block"
+import { DocsPageLayout } from "@/components/docs-page-layout"
 import { readComponentSource } from "@/lib/source-code"
+import { LiveCodeBlock } from "@/components/live-code-block"
 import { HeatmapLogoPlayground } from "@/components/docs/previews/heatmap-logo-playground"
 
 const usageCode = `import { HeatmapLogo } from "@/components/ui/heatmap-logo"
@@ -17,16 +17,16 @@ export async function HeatmapLogoDocs() {
   const sourceCode = await readComponentSource("heatmap-logo")
 
   return (
-    <DocsInsetLayout
+    <DocsPageLayout
       title="Heatmap Logo"
       description="A logo that glows like hot metal, with heat drifting slowly through the mark. Feed it any solid logo and a color ramp."
-      slug="heatmap-logo"
       preview={<HeatmapLogoPlayground />}
       fullWidthPreview
-      code={<LiveCodeBlock defaultCode={usageCode} />}
-      usageCode={usageCode}
+      previewCode={usageCode}
+      installPackageName="heatmap-logo"
       installDependencies="@paper-design/shaders-react"
-      sourceCode={sourceCode ?? undefined}
+      installSourceCode={sourceCode ?? "// Unable to load source code"}
+      usageCode={<LiveCodeBlock defaultCode={usageCode} />}
       props={[
         {
           name: "image",

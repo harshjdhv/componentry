@@ -56,6 +56,7 @@ export async function DocsPageLayout({
   title,
   description,
   preview,
+  previewCode,
   installPackageName,
   installDependencies,
   installSourceCode,
@@ -124,7 +125,8 @@ export async function DocsPageLayout({
 
   return (
     <DocsInsetLayout
-      usageCode={resolvedUsageCode || undefined}
+      // A live code block can't be read as text, so "Copy page" falls back to previewCode.
+      usageCode={resolvedUsageCode || previewCode || undefined}
       title={title}
       description={description}
       slug={installPackageName}
