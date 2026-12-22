@@ -11,6 +11,7 @@ import { DocsInsetPreview } from "./docs-inset-preview"
 import { DocsInsetInstall } from "./docs-inset-install"
 import { RelatedComponents } from "./related-components"
 import { highlightCode } from "@/lib/shiki"
+import { PACKAGE_MANAGERS, getAddCommand, type PackageManager } from "@/lib/install-command"
 import { buildDocsPageMarkdown } from "@/lib/docs-page-markdown"
 import type { BundledLanguage } from "shiki"
 
@@ -61,6 +62,17 @@ export async function DocsInsetLayout({
 }: DocsInsetLayoutProps) {
   const hasSource = Boolean(sourceCode && !sourceCode.startsWith("// Unable to load"))
   const sourceHtml = hasSource ? await highlightCode(sourceCode!, "tsx" as BundledLanguage) : undefined
+  const deps = installDependencies?.trim()
+  const dependencyCommands = deps
+    ? (Object.fromEntries(
+        await Promise.all(
+          PACKAGE_MANAGERS.map(async (pm) => {
+            const code = getAddCommand(deps, pm)
+            return [pm, { code, html: await highlightCode(code, "bash") }] as const
+          }),
+        ),
+      ) as Record<PackageManager, { code: string; html: string }>)
+    : undefined
 
   // Plain-text version of the page for "Copy Page" / "View as Markdown".
   const markdown = buildDocsPageMarkdown({
@@ -125,6 +137,7 @@ export async function DocsInsetLayout({
           <DocsInsetInstall
             cli={<InstallCommand component={slug} />}
             dependencies={installDependencies}
+            dependencyCommands={dependencyCommands}
             sourceCode={hasSource ? sourceCode : undefined}
             sourceHtml={sourceHtml}
             sourceFilename={sourceFilename ?? `${slug}.tsx`}

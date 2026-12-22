@@ -19,7 +19,7 @@ export type HighlightedPmCommand = {
 }
 
 interface PackageManagerCommandProps {
-  /** Precomputed commands (only `code` is rendered). */
+  /** Precomputed commands; `html` (Shiki) is rendered when present. */
   commands?: Record<PackageManager, HighlightedPmCommand>
   /** Builds the command when `commands` isn't given. */
   getCommand?: (pm: PackageManager) => string
@@ -33,6 +33,7 @@ export function PackageManagerCommand({
 }: PackageManagerCommandProps) {
   const [selected, setSelected] = React.useState<PackageManager>(defaultPm)
   const code = commandsProp?.[selected]?.code ?? getCommand?.(selected) ?? ""
+  const html = commandsProp?.[selected]?.html
 
   return (
     <div className={docsShell}>
@@ -60,9 +61,17 @@ export function PackageManagerCommand({
       </div>
 
       <div className={cn(docsPanel, "px-4 py-3.5")}>
-        <pre className="no-scrollbar m-0 overflow-x-auto font-mono text-[13px] leading-5 whitespace-pre text-zinc-800 sm:text-sm dark:text-docs-text">
-          <code>{code}</code>
-        </pre>
+        {html ? (
+          <div
+            data-code-block
+            className="no-scrollbar overflow-x-auto font-mono text-[13px] leading-5 sm:text-sm [&_pre]:m-0 [&_pre]:whitespace-pre"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        ) : (
+          <pre className="no-scrollbar m-0 overflow-x-auto font-mono text-[13px] leading-5 whitespace-pre text-zinc-800 sm:text-sm dark:text-docs-text">
+            <code>{code}</code>
+          </pre>
+        )}
       </div>
     </div>
   )

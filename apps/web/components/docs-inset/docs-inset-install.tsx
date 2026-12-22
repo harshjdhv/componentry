@@ -2,18 +2,17 @@
 
 import * as React from "react"
 
+import { FileCode2 } from "lucide-react"
+
 import { cn } from "@/lib/utils"
 import { CopyButton } from "@/components/copy-button"
-import { PackageManagerCommand } from "@/components/package-manager-command"
-import type { PackageManager } from "@/lib/install-command"
+import {
+  PackageManagerCommand,
+  type HighlightedPmCommand,
+} from "@/components/package-manager-command"
+import { docsPanel, docsShell } from "@/components/docs-inset/surface"
+import { getAddCommand, type PackageManager } from "@/lib/install-command"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@workspace/ui/components/tabs"
-
-const ADD_COMMANDS: Record<PackageManager, string> = {
-  pnpm: "pnpm add",
-  npm: "npm install",
-  yarn: "yarn add",
-  bun: "bun add",
-}
 
 /** Collapsed source height: a screenful of code, then "Expand". */
 const SOURCE_PEEK = 360
@@ -23,6 +22,8 @@ interface DocsInsetInstallProps {
   cli: React.ReactNode
   /** Space-separated npm packages, e.g. "framer-motion clsx". */
   dependencies?: string
+  /** Pre-highlighted dependency install commands, one per package manager. */
+  dependencyCommands?: Record<PackageManager, HighlightedPmCommand>
   sourceCode?: string
   /** Pre-highlighted source (Shiki HTML). */
   sourceHtml?: string
@@ -43,6 +44,23 @@ function Step({ n, title, children }: { n: number; title: string; children?: Rea
   )
 }
 
+/** Editor-style file icon: the React atom for .tsx/.jsx, a code file otherwise. */
+function FileIcon({ filename }: { filename?: string }) {
+  if (filename && /\.(t|j)sx$/.test(filename)) {
+    return (
+      <svg viewBox="-12 -11 24 22" aria-hidden className="size-3.5 shrink-0 text-[#0a7ea4] dark:text-[#61dafb]">
+        <circle r="2.05" fill="currentColor" />
+        <g fill="none" stroke="currentColor" strokeWidth="1.1">
+          <ellipse rx="11" ry="4.2" />
+          <ellipse rx="11" ry="4.2" transform="rotate(60)" />
+          <ellipse rx="11" ry="4.2" transform="rotate(120)" />
+        </g>
+      </svg>
+    )
+  }
+  return <FileCode2 aria-hidden className="size-3.5 shrink-0 text-zinc-500 dark:text-docs-text-secondary" />
+}
+
 /** Full component source, collapsed to a peek with an animated Expand. */
 function SourceBlock({ code, html, filename }: { code: string; html: string; filename?: string }) {
   const [open, setOpen] = React.useState(false)
@@ -58,47 +76,64 @@ function SourceBlock({ code, html, filename }: { code: string; html: string; fil
   }, [])
 
   const collapsible = height === null || height > SOURCE_PEEK + 40
+  const peeking = collapsible && !open
+
+  const toggle = (
+    <button
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      aria-expanded={open}
+      className="h-8 rounded-lg bg-white px-3 text-[13px] font-medium text-zinc-800 shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.06)] transition-[scale] duration-150 ease-out active:scale-[0.96] dark:bg-[#1c1c1c] dark:text-docs-text dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]"
+    >
+      {open ? "Collapse" : "Expand"}
+    </button>
+  )
 
   return (
-    <div className="overflow-hidden rounded-xl bg-zinc-100/70 dark:bg-white/[0.05]">
-      <div className="flex h-10 items-center justify-between border-b border-black/[0.05] pr-2 pl-4 dark:border-white/[0.09]">
-        <span className="font-mono text-[12px] text-zinc-500 dark:text-docs-text-secondary">{filename}</span>
-        <CopyButton code={code} absolute={false} />
-      </div>
-
-      <div className="relative">
-        <div
-          style={{ height: !collapsible || open ? (height ?? undefined) : SOURCE_PEEK }}
-          className="overflow-hidden transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-        >
-          <div
-            ref={innerRef}
-            data-code-block
-            className="text-sm [&_.shiki]:!bg-transparent [&_pre]:overflow-x-auto [&_pre]:p-4"
-            dangerouslySetInnerHTML={{ __html: html }}
+    <div className="relative">
+      {/* Collapsed, the whole frame fades out downwards: code and both side
+          edges dissolve together, so the block reads as continuing. */}
+      <div
+        className={cn(
+          docsShell,
+          peeking &&
+            "[mask-image:linear-gradient(to_bottom,black_calc(100%-160px),transparent)] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-160px),transparent)]"
+        )}
+      >
+        <div className="mb-1 flex h-9 items-center justify-between p-0.5 pl-3">
+          <span className="flex items-center gap-2 font-mono text-[12px] text-zinc-500 dark:text-docs-text-secondary">
+            <FileIcon filename={filename} />
+            {filename}
+          </span>
+          <CopyButton
+            code={code}
+            absolute={false}
+            className="size-8 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.08]"
           />
         </div>
 
-        {collapsible && (
+        <div className={cn(docsPanel, "overflow-hidden")}>
           <div
-            className={cn(
-              "flex justify-center transition-[padding] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
-              open
-                ? "border-t border-black/[0.05] py-2 dark:border-white/[0.09]"
-                : "absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent via-[#f4f4f5]/80 to-[#f4f4f5] pt-16 pb-4 dark:via-[#161616]/80 dark:to-[#161616]"
-            )}
+            style={{ height: !collapsible || open ? (height ?? undefined) : SOURCE_PEEK }}
+            className="overflow-hidden transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
           >
-            <button
-              type="button"
-              onClick={() => setOpen((v) => !v)}
-              aria-expanded={open}
-              className="h-8 rounded-lg bg-white px-3 text-[13px] font-medium text-zinc-800 shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.06)] transition-[scale] duration-150 ease-out active:scale-[0.96] dark:bg-[#1c1c1c] dark:text-docs-text dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]"
-            >
-              {open ? "Collapse" : "Expand"}
-            </button>
+            <div
+              ref={innerRef}
+              data-code-block
+              className="text-sm [&_.shiki]:!bg-transparent [&_pre]:overflow-x-auto [&_pre]:p-4"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
           </div>
-        )}
+
+          {collapsible && open && (
+            <div className="flex justify-center border-t border-black/[0.05] py-2 dark:border-white/[0.09]">
+              {toggle}
+            </div>
+          )}
+        </div>
       </div>
+
+      {peeking && <div className="absolute inset-x-0 bottom-6 flex justify-center">{toggle}</div>}
     </div>
   )
 }
@@ -106,6 +141,7 @@ function SourceBlock({ code, html, filename }: { code: string; html: string; fil
 export function DocsInsetInstall({
   cli,
   dependencies,
+  dependencyCommands,
   sourceCode,
   sourceHtml,
   sourceFilename,
@@ -140,7 +176,10 @@ export function DocsInsetInstall({
         <ol className="flex flex-col gap-8">
           {deps && (
             <Step n={++step} title="Install the dependencies">
-              <PackageManagerCommand getCommand={(pm) => `${ADD_COMMANDS[pm]} ${deps}`} />
+              <PackageManagerCommand
+                commands={dependencyCommands}
+                getCommand={(pm) => getAddCommand(deps, pm)}
+              />
             </Step>
           )}
           <Step n={++step} title="Copy and paste the following code into your project">
