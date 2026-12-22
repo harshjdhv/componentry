@@ -3,8 +3,6 @@ import { DocsPageLayout } from "@/components/docs-page-layout";
 import { readComponentSource } from "@/lib/source-code";
 import { CollectionSurferPreview } from "@/components/docs/previews/collection-surfer-preview";
 
-const importCode = `import { CollectionSurfer, CollectionItem } from "@/components/ui/collection-surfer"`;
-
 const defaultCode = `import { CollectionSurfer, CollectionItem } from "@/components/ui/collection-surfer"
 
 const ITEMS: CollectionItem[] = [
@@ -58,7 +56,7 @@ export async function CollectionSurferDocs() {
       installPackageName="collection-surfer"
       installDependencies="framer-motion clsx tailwind-merge"
       installSourceCode={sourceCode}
-      usageCode={importCode}
+      usageCode={defaultCode}
       examples={[
         {
           title: "Uplift",
