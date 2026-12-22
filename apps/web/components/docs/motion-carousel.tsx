@@ -7,28 +7,7 @@ const usageCode = `import { MotionCarousel } from "@/components/ui/motion-carous
 export default function Page() {
   return (
     <div className="h-[600px] w-full">
-      <MotionCarousel />
-    </div>
-  )
-}`;
-
-const customCode = `import { MotionCarousel } from "@/components/ui/motion-carousel"
-
-const items = [
-  { src: "/images/one.jpg", alt: "First image", href: "/work/one" },
-  { src: "/images/two.jpg", alt: "Second image", href: "/work/two" },
-  { src: "/images/three.jpg", alt: "Third image", href: "/work/three" },
-]
-
-export default function Page() {
-  return (
-    <div className="h-[600px] w-full">
-      <MotionCarousel
-        items={items}
-        background="#f4f4f5"
-        floorColor="rgba(0, 0, 0, 0.08)"
-        drift={40}
-      />
+      <MotionCarousel floor={false} />
     </div>
   )
 }`;
@@ -45,7 +24,7 @@ export async function MotionCarouselDocs() {
       fullWidthPreview
       preview={
         <div className="h-full min-h-[600px] w-full">
-          <MotionCarousel />
+          <MotionCarousel floor={false} />
         </div>
       }
       previewCode={usageCode}
@@ -53,38 +32,6 @@ export async function MotionCarouselDocs() {
       installSourceCode={sourceCode}
       installSourceFilename="components/ui/motion-carousel.tsx"
       usageCode={usageCode}
-      installationNote={
-        <>
-          Uses WebGL2 and falls back to a plain scrolling strip without it.
-          Images are drawn into a canvas, so they must be served with CORS
-          headers (same-origin files and Unsplash both work); an image that
-          cannot be read shows as a muted gradient card.
-        </>
-      }
-      usageNote={
-        <>
-          The carousel fills its parent, so give the parent a height. Drag or
-          swipe to fling it, scroll over it with a mouse wheel or trackpad, or focus it and use
-          the arrow keys. Clicking a card centres it; clicking a centred card
-          follows its <code>href</code>.
-        </>
-      }
-      examples={[
-        {
-          title: "Light background with drift",
-          preview: (
-            <div className="h-full min-h-[600px] w-full">
-              <MotionCarousel
-                background="#f4f4f5"
-                floorColor="rgba(0, 0, 0, 0.08)"
-                drift={40}
-              />
-            </div>
-          ),
-          code: customCode,
-          fullWidth: true,
-        },
-      ]}
       props={[
         {
           name: "items",
@@ -119,8 +66,8 @@ export async function MotionCarouselDocs() {
         {
           name: "background",
           type: "string",
-          default: '"#000000"',
-          description: "Background colour behind the ribbon.",
+          default: '"transparent"',
+          description: "Background colour behind the ribbon. Transparent sits on the host surface.",
         },
         {
           name: "floor",
@@ -131,7 +78,7 @@ export async function MotionCarouselDocs() {
         {
           name: "floorColor",
           type: "string",
-          default: '"rgba(255, 255, 255, 0.08)"',
+          default: '"rgba(128, 128, 128, 0.2)"',
           description: "Any CSS colour for the floor grid lines.",
         },
         {

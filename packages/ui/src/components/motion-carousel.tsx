@@ -43,7 +43,7 @@ export interface MotionCarouselProps {
   gap?: number;
   /** Card corner radius, in px. */
   radius?: number;
-  /** Background colour behind the ribbon. */
+  /** Background colour behind the ribbon. Transparent sits on the host surface. */
   background?: string;
   /** Draw the perspective grid floor. */
   floor?: boolean;
@@ -61,16 +61,16 @@ const photo = (id: string, w: number, h: number) =>
   `https://images.unsplash.com/photo-${id}?w=${w}&h=${h}&fit=crop&q=80&auto=format`;
 
 const DEFAULT_ITEMS: MotionCarouselItem[] = [
-  { src: photo("1691435420852-4a5ce46e6100", 640, 900), alt: "Blue glass ribbon on black" },
-  { src: photo("1733723515193-3a04eccff681", 720, 960), alt: "Layered blue glass waves" },
-  { src: photo("1679464307375-ad8ab6a70029", 640, 820), alt: "Sculpted head veined with blue" },
-  { src: photo("1677142161990-cb686f239b9d", 760, 960), alt: "Glowing cyan rings" },
-  { src: photo("1730327442005-b5d3d854eb49", 640, 900), alt: "Dark chrome folds" },
-  { src: photo("1733723524739-c5c857e7f956", 720, 960), alt: "Blue pleated light" },
-  { src: photo("1721807578532-dc1756624727", 760, 960), alt: "Blue room with a lounge chair" },
-  { src: photo("1647351408653-d582b364bf2f", 640, 900), alt: "Pink and blue sculpted spheres" },
-  { src: photo("1663544093468-034ff949fcdd", 720, 960), alt: "Soft blue flowing shapes" },
-  { src: photo("1652955058906-b42fa699fa15", 640, 860), alt: "Blue block on a pale backdrop" },
+  { src: photo("1734792314921-e2ab82d18921", 640, 900), alt: "Glossy blue swirl on black" },
+  { src: photo("1706101299176-292d8c5e470e", 720, 960), alt: "Translucent blue glass in soft light" },
+  { src: photo("1741277938635-dd700ca5fcde", 760, 960), alt: "Iridescent chrome ribbons" },
+  { src: photo("1627637819794-fba32f82be16", 640, 820), alt: "Layered blue fins on deep navy" },
+  { src: photo("1650943574955-ac02c65cfc71", 720, 960), alt: "Spiral of dark blades with teal edges" },
+  { src: photo("1794155532314-b0df9384c5dd", 640, 900), alt: "Glossy blue liquid ripples" },
+  { src: photo("1771599940657-f9f151abed45", 640, 860), alt: "Iridescent glass torus on black" },
+  { src: photo("1759583545970-0106ff47353f", 760, 960), alt: "Dark glass structure with reflections" },
+  { src: photo("1779082550299-4fc2eb5fee89", 640, 820), alt: "Blue glass curves on black" },
+  { src: photo("1775887065658-988ef1c262c6", 720, 960), alt: "Iridescent curves on black" },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -373,16 +373,15 @@ export function MotionCarousel({
   maxCardHeight = 650,
   gap = 12,
   radius = 20,
-  background = "#000000",
+  background = "transparent",
   floor = true,
-  floorColor = "rgba(255, 255, 255, 0.08)",
+  floorColor = "rgba(128, 128, 128, 0.2)",
   drift = 0,
   curve = 0.2,
   className,
   style,
 }: MotionCarouselProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const [fallback, setFallback] = React.useState(false);
   const [activeLabel, setActiveLabel] = React.useState("");
 
@@ -398,13 +397,20 @@ export function MotionCarousel({
 
   React.useEffect(() => {
     const root = rootRef.current;
-    const canvas = canvasRef.current;
     const list = itemsRef.current;
-    if (!root || !canvas || list.length === 0) return;
+    if (!root || list.length === 0) return;
+
+    // A fresh canvas per run: the cleanup releases the old context with
+    // loseContext(), and getContext() on that same canvas would hand back the
+    // dead context when the effect re-runs (back navigation, Strict Mode).
+    const canvas = document.createElement("canvas");
+    canvas.className = "absolute inset-0 block h-full w-full";
+    root.prepend(canvas);
 
     // Typed as non-null so the hoisted helpers below keep the type; checked right away.
     const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true })!;
     if (!gl) {
+      canvas.remove();
       setFallback(true);
       return;
     }
@@ -416,6 +422,7 @@ export function MotionCarousel({
       floorProgram = compile(gl, FLOOR_VERT, FLOOR_FRAG);
     } catch (error) {
       console.warn("MotionCarousel: falling back to a plain strip.", error);
+      canvas.remove();
       setFallback(true);
       return;
     }
@@ -1025,6 +1032,7 @@ export function MotionCarousel({
       gl.deleteProgram(cardProgram);
       gl.deleteProgram(floorProgram);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.remove();
     };
   }, [itemsKey, fallback]);
 
@@ -1083,7 +1091,6 @@ export function MotionCarousel({
       )}
       style={{ background, ...style }}
     >
-      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
       <p className="sr-only" aria-live="polite">
         {activeLabel}
       </p>
