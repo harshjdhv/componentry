@@ -106,7 +106,6 @@ const controls = {
     darkColorC: color(DEFAULTS.darkColorC),
   },
   light: {
-    _collapsed: true,
     lightColorA: color(DEFAULTS.lightColorA),
     lightColorB: color(DEFAULTS.lightColorB),
     lightColorC: color(DEFAULTS.lightColorC),

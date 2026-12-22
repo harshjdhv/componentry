@@ -19,7 +19,7 @@ export async function ImageRippleEffectDocs() {
   const sourceCode =
     (await readComponentSource("image-ripple-effect")) ||
     "// Unable to load source code";
-  const usageNote = (
+  const installationNote = (
     <div className="mb-4 flex flex-col gap-2 rounded-lg border border-orange-500/20 bg-orange-500/10 p-4 text-sm text-orange-900 dark:text-orange-200">
       <p>
         <strong>Brush Asset Note:</strong> This component works without any extra
@@ -50,7 +50,7 @@ export async function ImageRippleEffectDocs() {
       installPackageName="image-ripple-effect"
       installDependencies="three @types/three @react-three/fiber @react-three/drei clsx tailwind-merge"
       installSourceCode={sourceCode}
-      usageNote={usageNote}
+      installationNote={installationNote}
       usageCode={<LiveCodeBlock defaultCode={basicUsageCode} />}
       fullWidthPreview
       unstyledPreview

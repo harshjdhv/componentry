@@ -33,14 +33,12 @@ const controls = {
       default: "700",
     },
     letterSpacing: [-0.025, -0.08, 0.08, 0.005] as Slider,
-    _collapsed: true,
   },
   colors: {
     word1LightColor: { type: "color" as const, default: "#18181b" },
     word1DarkColor: { type: "color" as const, default: "#f5f5f5" },
     word2LightColor: { type: "color" as const, default: "#18181b" },
     word2DarkColor: { type: "color" as const, default: "#f5f5f5" },
-    _collapsed: true,
   },
 };
 
