@@ -66,11 +66,9 @@ type Slider = [number, number, number, number];
 const color = (value: string) => ({ type: "color" as const, default: value });
 
 const controls = {
-  colors: {
-    background: color(DEFAULTS.background),
-    color1: color(DEFAULTS.color1),
-    color2: color(DEFAULTS.color2),
-  },
+  background: color(DEFAULTS.background),
+  color1: color(DEFAULTS.color1),
+  color2: color(DEFAULTS.color2),
   speed: [DEFAULTS.speed, 0, 100, 1] as Slider,
   size: [DEFAULTS.size, 50, 200, 1] as Slider,
   angle: [DEFAULTS.angle, -180, 180, 1] as Slider,
@@ -107,18 +105,18 @@ export function AuroraFlowPlayground() {
   const dial = useDialKitController("Aurora Flow", controls, {
     id: "aurora-flow",
   });
-  const { colors, ...rest } = dial.values;
+  const v = dial.values;
   const config: Config = {
-    background: colors.background,
-    color1: colors.color1,
-    color2: colors.color2,
-    speed: rest.speed,
-    size: rest.size,
-    angle: rest.angle,
-    hover: rest.hover,
-    reach: rest.reach,
-    resolution: rest.resolution,
-    reduceMotion: rest.reduceMotion,
+    background: v.background,
+    color1: v.color1,
+    color2: v.color2,
+    speed: v.speed,
+    size: v.size,
+    angle: v.angle,
+    hover: v.hover,
+    reach: v.reach,
+    resolution: v.resolution,
+    reduceMotion: v.reduceMotion,
   };
 
   const preset =
@@ -135,8 +133,7 @@ export function AuroraFlowPlayground() {
       onPresetChange={(name) => {
         const next = PRESET_CONFIGS.find((item) => item.name === name)?.config;
         if (!next) return;
-        const { background, color1, color2, ...motion } = next;
-        dial.setValues({ ...motion, colors: { background, color1, color2 } });
+        dial.setValues(next);
       }}
     >
       <AuroraFlow {...config} className="h-full min-h-[560px] w-full" />
