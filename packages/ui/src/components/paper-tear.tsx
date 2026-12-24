@@ -17,10 +17,14 @@ import { cn } from "@workspace/ui/lib/utils";
  *   Above the threshold is the hole, just below it the white paper rim, and
  *   just outside that a few loose flecks.
  *
- * Without WebGL2 it shows the cover image on its own.
+ * Without WebGL2, or when an image cannot be used, it shows the plain cover.
  */
 
-export type PaperTearTone = readonly [shadow: string, middle: string, highlight: string];
+export type PaperTearTone = readonly [
+  shadow: string,
+  middle: string,
+  highlight: string,
+];
 
 export interface PaperTearProps {
   /** Image on top, the one that tears. */
@@ -71,7 +75,7 @@ const HAND = {
   tip: { x: 0.266, y: 0.03 }, // fingertip in the upright hand, 0 to 1
 };
 
-/* Tuned by eye. */
+/* Tuning. */
 const CELL = 6; // px per grid cell
 const NOISE_SIZE = 512; // px, the noise tile repeats after this
 const THRESHOLD = 0.5; // how torn a spot must be to open; the shader uses the same value
@@ -165,9 +169,21 @@ void main() {
 `;
 
 const UNIFORMS = [
-  "u_cover", "u_reveal", "u_field", "u_noise", "u_res", "u_dpr", "u_fieldSize",
-  "u_coverBox", "u_revealBox", "u_hole", "u_open", "u_paper",
-  "u_coverTone", "u_revealTone", "u_toned",
+  "u_cover",
+  "u_reveal",
+  "u_field",
+  "u_noise",
+  "u_res",
+  "u_dpr",
+  "u_fieldSize",
+  "u_coverBox",
+  "u_revealBox",
+  "u_hole",
+  "u_open",
+  "u_paper",
+  "u_coverTone",
+  "u_revealTone",
+  "u_toned",
 ] as const;
 
 type RGB = [number, number, number];
@@ -204,8 +220,10 @@ function makeNoise(size: number, cell: number, octaves: number, seed: number) {
         const x0 = Math.floor(gx);
         const x1 = (x0 + 1) % cells;
         const tx = smooth(gx - x0);
-        const top = grid[y0 * cells + x0]! * (1 - tx) + grid[y0 * cells + x1]! * tx;
-        const bottom = grid[y1 * cells + x0]! * (1 - tx) + grid[y1 * cells + x1]! * tx;
+        const top =
+          grid[y0 * cells + x0]! * (1 - tx) + grid[y0 * cells + x1]! * tx;
+        const bottom =
+          grid[y1 * cells + x0]! * (1 - tx) + grid[y1 * cells + x1]! * tx;
         sum[y * size + x]! += amp * (top * (1 - ty) + bottom * ty);
       }
     }
@@ -216,7 +234,11 @@ function makeNoise(size: number, cell: number, octaves: number, seed: number) {
 }
 
 /** Cuts the hand out of its backdrop, turns it upright and tones it. */
-function paintHand(canvas: HTMLCanvasElement, img: HTMLImageElement, tone: PaperTearTone | null) {
+function paintHand(
+  canvas: HTMLCanvasElement,
+  img: HTMLImageElement,
+  tone: PaperTearTone | null,
+) {
   const w = (canvas.width = img.naturalWidth);
   const h = (canvas.height = img.naturalHeight);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -241,8 +263,12 @@ function paintHand(canvas: HTMLCanvasElement, img: HTMLImageElement, tone: Paper
     const wrist = 1 - smooth(0.7, 0.98, y / h);
     const border = x < 3 || y < 3 || x > w - 4 ? 0 : 1;
     px[i + 3] = 255 * solid * wrist * border;
-    const l = smooth(-0.08, 0.74, // a little brighter than the reveal, to stand out on it
-      (red * 0.299 + green * 0.587 + blue * 0.114) / 255) * 2;
+    const l =
+      smooth(
+        -0.08,
+        0.74, // a little brighter than the reveal, to stand out on it
+        (red * 0.299 + green * 0.587 + blue * 0.114) / 255,
+      ) * 2;
     for (let c = 0; c < 3; c++) {
       if (stops) {
         const from = stops[l < 1 ? 0 : 1]![c]!;
@@ -271,7 +297,8 @@ function createProgram(gl: WebGL2RenderingContext) {
   }
   gl.linkProgram(program);
   if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
-  if (!gl.isContextLost()) console.error("PaperTear:", gl.getProgramInfoLog(program));
+  if (!gl.isContextLost())
+    console.error("PaperTear:", gl.getProgramInfoLog(program));
   return null;
 }
 
@@ -297,11 +324,23 @@ export function PaperTear({
   const hostRef = React.useRef<HTMLDivElement>(null);
   const handRef = React.useRef<HTMLCanvasElement>(null);
   const wakeRef = React.useRef<() => void>(() => {});
-  const [fallback, setFallback] = React.useState(false);
+  // Remembers which pair of images failed, so a new pair gets a fresh try.
+  const scene = `${cover}\n${reveal}`;
+  const [failedScene, setFailedScene] = React.useState<string | null>(null);
+  const fallback = failedScene === scene;
 
   // Everything the loop can pick up without rebuilding the scene.
   const options = {
-    revealFocus, revealZoom, coverTone, revealTone, paperColor, holePosition, holeSize, brushSize, healTime, handCursor,
+    revealFocus,
+    revealZoom,
+    coverTone,
+    revealTone,
+    paperColor,
+    holePosition,
+    holeSize,
+    brushSize,
+    healTime,
+    handCursor,
   };
   const settings = React.useRef(options);
   React.useEffect(() => {
@@ -313,15 +352,24 @@ export function PaperTear({
     const root = rootRef.current;
     const host = hostRef.current;
     if (!root || !host || fallback) return;
+    const giveUp = () => setFailedScene(scene);
+    if (!cover || !reveal) {
+      giveUp();
+      return;
+    }
 
     // A canvas per run: a released WebGL context cannot be used again.
     const canvas = document.createElement("canvas");
     canvas.style.cssText =
       "position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .5s ease-out";
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
+    const gl = canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+    });
     const program = gl && createProgram(gl);
     if (!gl || !program) {
-      setFallback(true);
+      giveUp();
       return;
     }
     host.append(canvas);
@@ -338,7 +386,11 @@ export function PaperTear({
     ) as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 3, -1, -1, 3]),
+      gl.STATIC_DRAW,
+    );
     const position = gl.getAttribLocation(program, "a_pos");
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
@@ -358,41 +410,65 @@ export function PaperTear({
 
     /* --- Images: units 0 and 1 --- */
     const pictures = [cover, reveal].map((src, unit) => {
-      const picture = { settled: !src, ready: false, w: 1, h: 1, img: null as HTMLImageElement | null };
+      const picture = {
+        ready: false,
+        w: 1,
+        h: 1,
+        img: null as HTMLImageElement | null,
+      };
       makeTexture(unit);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      if (!src) return picture;
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        1,
+        1,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array(4),
+      );
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
         if (disposed) return;
         try {
           gl.activeTexture(gl.TEXTURE0 + unit);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            img,
+          );
           gl.generateMipmap(gl.TEXTURE_2D);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(
+            gl.TEXTURE_2D,
+            gl.TEXTURE_MIN_FILTER,
+            gl.LINEAR_MIPMAP_LINEAR,
+          );
           picture.w = img.naturalWidth;
           picture.h = img.naturalHeight;
           picture.ready = true;
         } catch {
           // Served without CORS headers, so WebGL may not read it.
         }
-        picture.settled = true;
-        // Without its cover there is nothing to tear: show the plain image.
-        if (unit === 0 && !picture.ready) setFallback(true);
-        wake();
+        // The tear needs both pictures.
+        if (picture.ready) wake();
+        else giveUp();
       };
       img.onerror = () => {
-        if (disposed) return;
-        picture.settled = true;
-        if (unit === 0) setFallback(true);
-        wake();
+        if (!disposed) giveUp();
       };
       img.src = src;
       picture.img = img;
       return picture;
     });
-    const [coverPic, revealPic] = pictures as [(typeof pictures)[number], (typeof pictures)[number]];
+    const [coverPic, revealPic] = pictures as [
+      (typeof pictures)[number],
+      (typeof pictures)[number],
+    ];
 
     /* --- Noise: unit 3 --- */
     const channels = [
@@ -401,9 +477,21 @@ export function PaperTear({
       makeNoise(NOISE_SIZE, 4, 2, 3),
     ];
     const noise = new Uint8Array(NOISE_SIZE * NOISE_SIZE * 4);
-    channels.forEach((data, c) => data.forEach((v, i) => (noise[i * 4 + c] = v)));
+    channels.forEach((data, c) =>
+      data.forEach((v, i) => (noise[i * 4 + c] = v)),
+    );
     makeTexture(3, gl.REPEAT);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, NOISE_SIZE, NOISE_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      NOISE_SIZE,
+      NOISE_SIZE,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      noise,
+    );
 
     /* --- Tear field: unit 2 --- */
     makeTexture(2);
@@ -426,15 +514,25 @@ export function PaperTear({
       rows = Math.ceil(height / CELL);
       field = new Float32Array(cols * rows);
       bytes = new Uint8Array(cols * rows);
-      wake();
+      // Resizing clears the canvas, so draw now: waiting for the next frame would flash black.
+      cancelAnimationFrame(raf);
+      frame(performance.now());
     };
 
     const stamp = (x: number, y: number, radius: number) => {
       const r = radius / CELL;
       const cx = x / CELL - 0.5;
       const cy = y / CELL - 0.5;
-      for (let j = Math.max(0, Math.ceil(cy - r)); j <= Math.min(rows - 1, cy + r); j++) {
-        for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(cols - 1, cx + r); i++) {
+      for (
+        let j = Math.max(0, Math.ceil(cy - r));
+        j <= Math.min(rows - 1, cy + r);
+        j++
+      ) {
+        for (
+          let i = Math.max(0, Math.ceil(cx - r));
+          i <= Math.min(cols - 1, cx + r);
+          i++
+        ) {
           const q = 1 - ((i - cx) ** 2 + (j - cy) ** 2) / (r * r);
           const k = j * cols + i;
           if (q * STAMP_PEAK > field[k]!) field[k] = q * STAMP_PEAK;
@@ -443,7 +541,8 @@ export function PaperTear({
     };
     // The outer part of a stamp stays below the threshold, so paint wider than the visible tear.
     const brushRadius = () =>
-      settings.current.brushSize / 2 / Math.sqrt(1 - THRESHOLD / STAMP_PEAK) * Math.min(1, 0.5 + width / 1400);
+      (settings.current.brushSize / 2 / Math.sqrt(1 - THRESHOLD / STAMP_PEAK)) *
+      Math.min(1, 0.5 + width / 1400);
 
     /* --- Input --- */
     const target = { x: 0, y: 0 };
@@ -459,9 +558,13 @@ export function PaperTear({
         root.style.cursor = "";
         return;
       }
-      const control = e.target instanceof Element && e.target.closest("a, button, input, textarea, select, label");
+      const control =
+        e.target instanceof Element &&
+        e.target.closest("a, button, input, textarea, select, label");
       const visible =
-        settings.current.handCursor && e.pointerType === "mouse" && hand.dataset.ready === "true" &&
+        settings.current.handCursor &&
+        e.pointerType === "mouse" &&
+        hand.dataset.ready === "true" &&
         !(control && root.contains(control));
       hand.style.translate = `${at.x}px ${at.y}px`; // not transform, which the press scale would shrink
       hand.style.opacity = visible ? "1" : "0";
@@ -487,7 +590,11 @@ export function PaperTear({
           const steps = Math.max(1, Math.ceil(distance / CELL));
           for (let s = 1; s <= steps; s++) {
             const t = s / steps;
-            stamp(previous.x + (at.x - previous.x) * t, previous.y + (at.y - previous.y) * t, brushRadius());
+            stamp(
+              previous.x + (at.x - previous.x) * t,
+              previous.y + (at.y - previous.y) * t,
+              brushRadius(),
+            );
           }
         }
       }
@@ -529,7 +636,7 @@ export function PaperTear({
     function frame(now: number) {
       raf = 0;
       if (disposed || !onScreen || document.hidden || !gl) return;
-      if (!pictures.every((p) => p.settled)) return; // an image callback wakes us
+      if (!pictures.every((p) => p.ready)) return; // an image callback wakes us
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       const s = settings.current;
@@ -556,18 +663,32 @@ export function PaperTear({
         bytes[k] = field[k]! * 255;
       }
       gl.activeTexture(gl.TEXTURE2);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, cols, rows, 0, gl.RED, gl.UNSIGNED_BYTE, bytes);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.R8,
+        cols,
+        rows,
+        0,
+        gl.RED,
+        gl.UNSIGNED_BYTE,
+        bytes,
+      );
 
       /* Layout, all in px. */
-      const radius = Math.min(width, height) * s.holeSize * (width < 700 ? 1.2 : 1);
+      const radius =
+        Math.min(width, height) * s.holeSize * (width < 700 ? 1.2 : 1);
       const holeX = width * s.holePosition[0];
       const holeY = height * s.holePosition[1];
 
-      const coverScale = Math.max(width / coverPic.w, height / coverPic.h) * 1.1;
+      const coverScale =
+        Math.max(width / coverPic.w, height / coverPic.h) * 1.1;
       const coverW = coverPic.w * coverScale;
       const coverH = coverPic.h * coverScale;
       const driftX = reduced ? 0 : Math.sin(driftClock * 0.16) * width * 0.02;
-      const driftY = reduced ? 0 : Math.sin(driftClock * 0.11 + 1.3) * height * 0.012;
+      const driftY = reduced
+        ? 0
+        : Math.sin(driftClock * 0.11 + 1.3) * height * 0.012;
       const coverX = (width - coverW) / 2 - parallax.x * 10 + driftX;
       const coverY = (height - coverH) / 2 - parallax.y * 6 + driftY;
 
@@ -597,7 +718,13 @@ export function PaperTear({
       gl.uniform1f(u.u_dpr, dpr);
       gl.uniform2f(u.u_fieldSize, cols * CELL, rows * CELL);
       gl.uniform4f(u.u_coverBox, coverX, coverY, coverW, coverH);
-      gl.uniform4f(u.u_revealBox, holeX - revealW * fx, holeY - revealH * fy, revealW, revealH);
+      gl.uniform4f(
+        u.u_revealBox,
+        holeX - revealW * fx,
+        holeY - revealH * fy,
+        revealW,
+        revealH,
+      );
       gl.uniform3f(u.u_hole, holeX, holeY, radius);
       gl.uniform1f(u.u_open, 0.25 + 0.75 * eased + hover * HOVER_OPEN);
       gl.uniform3f(u.u_paper, ...hexToRgb(s.paperColor));
@@ -622,7 +749,7 @@ export function PaperTear({
     });
     intersection.observe(root);
     const onContextLost = () => {
-      if (!disposed) setFallback(true);
+      if (!disposed) giveUp();
     };
     canvas.addEventListener("webglcontextlost", onContextLost);
     document.addEventListener("visibilitychange", wake);
@@ -651,7 +778,7 @@ export function PaperTear({
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       canvas.remove();
     };
-  }, [cover, reveal, fallback]);
+  }, [cover, reveal, scene, fallback]);
 
   const handTone = revealTone?.join() ?? "";
   React.useEffect(() => {
@@ -660,7 +787,9 @@ export function PaperTear({
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
-      const tone = handTone ? (handTone.split(",") as unknown as PaperTearTone) : null;
+      const tone = handTone
+        ? (handTone.split(",") as unknown as PaperTearTone)
+        : null;
       if (paintHand(canvas, img, tone)) canvas.dataset.ready = "true";
     };
     img.src = HAND.src;
@@ -672,7 +801,10 @@ export function PaperTear({
   return (
     <div
       ref={rootRef}
-      className={cn("relative h-full w-full touch-pan-y overflow-hidden", className)}
+      className={cn(
+        "relative h-full w-full touch-pan-y overflow-hidden",
+        className,
+      )}
       style={{ backgroundColor: coverTone?.[1], ...style }}
     >
       <div
@@ -682,7 +814,9 @@ export function PaperTear({
         aria-label={label}
         aria-hidden={label ? undefined : true}
       >
-        {fallback && <img src={cover} alt="" className="h-full w-full object-cover" />}
+        {fallback && cover && (
+          <img src={cover} alt="" className="h-full w-full object-cover" />
+        )}
       </div>
       {children && <div className="relative h-full w-full">{children}</div>}
       {handCursor && (

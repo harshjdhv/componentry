@@ -30,20 +30,30 @@ export async function PaperTearDocs() {
       installSourceFilename="components/ui/paper-tear.tsx"
       usageCode={usageCode}
       props={[
-        { name: "cover", type: "string", description:
-            "Image on top, the one that tears. Images from another domain need CORS headers." },
-        { name: "reveal", type: "string", description: "Image behind the paper." },
+        {
+          name: "cover",
+          type: "string",
+          description:
+            "Image on top, the one that tears. The default photos load from Unsplash, so use your own in production. Images from another domain need CORS headers.",
+        },
+        {
+          name: "reveal",
+          type: "string",
+          description: "Image behind the paper.",
+        },
         {
           name: "revealFocus",
           type: "[number, number]",
           default: "[0.445, 0.48]",
-          description: "Point of the reveal image, from 0 to 1, that sits in the permanent hole.",
+          description:
+            "Point of the reveal image, from 0 to 1, that sits in the permanent hole.",
         },
         {
           name: "revealZoom",
           type: "number",
           default: "1",
-          description: "Zoom of the reveal image. 1 is the smallest size that still fills the frame.",
+          description:
+            "Zoom of the reveal image. 1 is the smallest size that still fills the frame.",
         },
         {
           name: "coverTone",
@@ -74,13 +84,15 @@ export async function PaperTearDocs() {
           name: "holeSize",
           type: "number",
           default: "0.21",
-          description: "Hole radius as a fraction of the shorter side. 0 removes the hole.",
+          description:
+            "Hole radius as a fraction of the shorter side. 0 removes the hole.",
         },
         {
           name: "brushSize",
           type: "number",
           default: "130",
-          description: "Width of the pointer's tear, in pixels. Narrow frames scale it down.",
+          description:
+            "Width of the pointer's tear, in pixels. Narrow frames scale it down.",
         },
         {
           name: "healTime",
@@ -98,9 +110,14 @@ export async function PaperTearDocs() {
         {
           name: "label",
           type: "string",
-          description: "Describes the artwork to screen readers. Leave it out when decorative.",
+          description:
+            "Describes the artwork to screen readers. Leave it out when decorative.",
         },
-        { name: "children", type: "ReactNode", description: "Content on top of the artwork." },
+        {
+          name: "children",
+          type: "ReactNode",
+          description: "Content on top of the artwork.",
+        },
         {
           name: "className",
           type: "string",
