@@ -175,15 +175,16 @@ def convert(input_video: Path, output_dir: Path) -> tuple[Path, Path, Path | Non
     run_ffmpeg(input_video, webm, [
         "-vf", scale_filter,
         "-an", "-c:v", "libvpx-vp9",
-        "-row-mt", "1", "-deadline", "good", "-cpu-used", "4",
-        "-crf", "28", "-b:v", "0", "-g", "48",
+        "-row-mt", "1", "-tile-columns", "2", "-threads", "8",
+        "-deadline", "good", "-cpu-used", "2",
+        "-crf", "48", "-b:v", "0", "-g", "240",
     ])
 
     print("📹 Converting to MP4 (H.264)...")
     run_ffmpeg(input_video, mp4, [
         "-vf", scale_filter,
         "-an", "-c:v", "libx264",
-        "-preset", "slow", "-crf", "20",
+        "-preset", "slow", "-crf", "28",
         "-pix_fmt", "yuv420p",
         "-g", "48", "-keyint_min", "48",
         "-movflags", "+faststart",
