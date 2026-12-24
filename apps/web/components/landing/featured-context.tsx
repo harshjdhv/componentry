@@ -12,10 +12,10 @@ import { components, type ComponentMetadata } from "@/registry";
 
 const SLUGS = [
   "ripple-transition",
-  "newsletter-bookshelf",
+  "3d-reflection-carousel",
   "heatmap-logo",
   "liquid-glass-carousel",
-  "animated-gradient",
+  "paper-tear",
 ];
 
 /** The dealt hand. Both the stage and the install pill index into this list. */
