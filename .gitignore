@@ -42,5 +42,4 @@ scripts/migrate-to-r2.py
 scripts/__pycache__/
 
 # Generated preview optimization artifacts
-apps/web/public/preview-videos-recompress/
 scripts/upload-single-preview.py
