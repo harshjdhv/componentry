@@ -24,12 +24,12 @@ export function isNewComponent(component: ComponentMetadata): boolean {
 
 /** Curated showroom order for /docs — strongest video-preview pieces first. */
 export const featuredComponentSlugs = [
-  "heatmap-logo",
-  "image-ripple-effect",
+  "paper-tear",
   "liquid-glass-carousel",
-  "newsletter-bookshelf",
-  "dithered-logo",
+  "heatmap-logo",
+  "3d-reflection-carousel",
   "ripple-transition",
+  "dithered-logo",
 ] as const;
 
 export const components: Record<string, ComponentMetadata> = {
