@@ -419,6 +419,14 @@ export const components: Record<string, ComponentMetadata> = {
     previewVideo:
       "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/hero-backgrounds/auroraflow.webm",
   },
+  "paper-tear": {
+    title: "Paper Tear",
+    description:
+      "A hero image that rips open under the cursor to show another picture behind it, then heals.",
+    category: "Hero Backgrounds",
+    slug: "paper-tear",
+    addedAt: "2026-12-24",
+  },
   "closing-plasma": {
     title: "Closing Plasma",
     description:

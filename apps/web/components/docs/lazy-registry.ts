@@ -210,6 +210,10 @@ const docsImportMap: Record<
     import("@/components/docs/liquid-glass-carousel").then((m) => ({
       default: m.LiquidGlassCarouselDocs,
     })),
+  "paper-tear": () =>
+    import("@/components/docs/paper-tear").then((m) => ({
+      default: m.PaperTearDocs,
+    })),
   "motion-carousel": () =>
     import("@/components/docs/motion-carousel").then((m) => ({
       default: m.MotionCarouselDocs,
