@@ -100,16 +100,12 @@ const controls = {
   vignette: [DEFAULTS.vignette, 0, 2, 0.1] as Slider,
   opacity: [DEFAULTS.opacity, 0.1, 1, 0.05] as Slider,
   interactive: DEFAULTS.interactive,
-  dark: {
-    darkColorA: color(DEFAULTS.darkColorA),
-    darkColorB: color(DEFAULTS.darkColorB),
-    darkColorC: color(DEFAULTS.darkColorC),
-  },
-  light: {
-    lightColorA: color(DEFAULTS.lightColorA),
-    lightColorB: color(DEFAULTS.lightColorB),
-    lightColorC: color(DEFAULTS.lightColorC),
-  },
+  darkColorA: color(DEFAULTS.darkColorA),
+  darkColorB: color(DEFAULTS.darkColorB),
+  darkColorC: color(DEFAULTS.darkColorC),
+  lightColorA: color(DEFAULTS.lightColorA),
+  lightColorB: color(DEFAULTS.lightColorB),
+  lightColorC: color(DEFAULTS.lightColorC),
 };
 
 function generateCode(config: Config) {
@@ -144,7 +140,7 @@ export function ClosingPlasmaPlayground() {
   });
   // Remount after a preset so the shader restarts with the new mood.
   const [renderVersion, setRenderVersion] = useState(0);
-  const { dark, light, ...rest } = dial.values;
+  const rest = dial.values;
   const config: Config = {
     speed: rest.speed,
     turbulence: rest.turbulence,
@@ -154,12 +150,12 @@ export function ClosingPlasmaPlayground() {
     vignette: rest.vignette,
     opacity: rest.opacity,
     interactive: rest.interactive,
-    darkColorA: dark.darkColorA,
-    darkColorB: dark.darkColorB,
-    darkColorC: dark.darkColorC,
-    lightColorA: light.lightColorA,
-    lightColorB: light.lightColorB,
-    lightColorC: light.lightColorC,
+    darkColorA: rest.darkColorA,
+    darkColorB: rest.darkColorB,
+    darkColorC: rest.darkColorC,
+    lightColorA: rest.lightColorA,
+    lightColorB: rest.lightColorB,
+    lightColorC: rest.lightColorC,
   };
 
   const preset =
@@ -175,20 +171,7 @@ export function ClosingPlasmaPlayground() {
       onPresetChange={(name) => {
         const next = PRESET_CONFIGS.find((item) => item.name === name)?.config;
         if (!next) return;
-        const {
-          darkColorA,
-          darkColorB,
-          darkColorC,
-          lightColorA,
-          lightColorB,
-          lightColorC,
-          ...motion
-        } = next;
-        dial.setValues({
-          ...motion,
-          dark: { darkColorA, darkColorB, darkColorC },
-          light: { lightColorA, lightColorB, lightColorC },
-        });
+        dial.setValues(next);
         setRenderVersion((value) => value + 1);
       }}
       className="bg-[#f3f4f6] dark:bg-background"

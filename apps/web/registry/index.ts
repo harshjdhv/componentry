@@ -321,6 +321,16 @@ export const components: Record<string, ComponentMetadata> = {
     previewVideo:
       "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/component-animations/liquidglasscarousel.webm",
   },
+  "motion-carousel": {
+    title: "Motion Carousel",
+    description:
+      "An endless WebGL image ribbon that bows into depth, curls and colour-splits when flung, and ripples under the cursor.",
+    category: "Components",
+    slug: "motion-carousel",
+    addedAt: "2026-12-20",
+    previewVideo:
+      "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/component-animations/motioncarousel.webm",
+  },
   "spiral-3d-slider": {
     title: "Spiral 3D Slider",
     description:
@@ -402,10 +412,12 @@ export const components: Record<string, ComponentMetadata> = {
   "aurora-flow": {
     title: "Aurora Flow",
     description:
-      "Procedural atmospheric hero background with layered flowing color, diffused aurora light, and subtle interaction.",
+      "Full-bleed WebGL2 aurora glow background that swirls around the cursor.",
     category: "Hero Backgrounds",
     slug: "aurora-flow",
     addedAt: "2026-08-02",
+    previewVideo:
+      "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/hero-backgrounds/auroraflow.webm",
   },
   "closing-plasma": {
     title: "Closing Plasma",

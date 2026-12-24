@@ -5,10 +5,13 @@ import { readComponentSource } from "@/lib/source-code";
 
 const basicUsageCode = `import { AuroraFlow } from "@/components/ui/aurora-flow"
 
-<AuroraFlow
-  preset="ocean"
-  className="min-h-[600px]"
-/>`;
+<div className="h-screen w-full">
+  <AuroraFlow
+    background="#0a090f"
+    color1="#2e55f2"
+    color2="#85e7ff"
+  />
+</div>`;
 
 export async function AuroraFlowDocs() {
   const sourceCode =
@@ -18,7 +21,7 @@ export async function AuroraFlowDocs() {
   return (
     <DocsPageLayout
       title="Aurora Flow"
-      description="A procedural atmospheric hero background with layered silk flow, diffused aurora light, subtle interaction, and production-ready presets."
+      description="A full-bleed WebGL2 aurora glow that swirls around the cursor. Two colors, one background, and a soft twist that follows the pointer."
       preview={<AuroraFlowPlayground />}
       previewCode={basicUsageCode}
       installPackageName="aurora-flow"
@@ -30,191 +33,74 @@ export async function AuroraFlowDocs() {
       unstyledPreview
       props={[
         {
-          name: "colors",
-          type: "readonly string[]",
+          name: "background",
+          type: "string",
+          default: '"#0a090f"',
           description:
-            "Up to five custom hex colors overriding the selected preset.",
+            "Base color behind the glow. Accepts hex, rgb(), hsl() or var(--x, fallback).",
         },
         {
-          name: "preset",
-          type: "AuroraFlowPreset",
-          default: '"ocean"',
-          description:
-            "Production palette: ocean, aurora, sky, cloud, sunset, midnight, ice, dream, nebula, emerald, lavender, or mono.",
+          name: "color1",
+          type: "string",
+          default: '"#2e55f2"',
+          description: "Haze color, the broad wash around the light.",
+        },
+        {
+          name: "color2",
+          type: "string",
+          default: '"#85e7ff"',
+          description: "Highlight color, the bright core of the light.",
         },
         {
           name: "speed",
           type: "number",
-          default: "1",
-          description: "Global motion speed multiplier.",
+          default: "50",
+          description: "Animation speed from 0 to 100. 50 is normal speed.",
         },
         {
-          name: "intensity",
+          name: "size",
           type: "number",
-          default: "1",
-          description: "Strength of flowing color and silk highlights.",
+          default: "100",
+          description: "Scale of the aurora in percent, 50 to 200.",
         },
         {
-          name: "opacity",
+          name: "angle",
           type: "number",
-          default: "1",
-          description: "Final canvas opacity.",
-        },
-        {
-          name: "blur",
-          type: "number",
-          default: "1",
-          description: "Diffusion softness applied to atmospheric fields.",
-        },
-        {
-          name: "contrast",
-          type: "number",
-          default: "1.04",
-          description: "Final color contrast.",
-        },
-        {
-          name: "brightness",
-          type: "number",
-          default: "1",
-          description: "Final scene brightness.",
-        },
-        {
-          name: "grain",
-          type: "boolean",
-          default: "true",
-          description: "Enables fine film-inspired grain.",
-        },
-        {
-          name: "grainOpacity",
-          type: "number",
-          default: "0.22",
-          description: "Strength of fine grain.",
-        },
-        {
-          name: "layers",
-          type: "number",
-          default: "6",
-          description: "Procedural FBM depth, clamped from 3 to 7.",
-        },
-        {
-          name: "flowScale",
-          type: "number",
-          default: "1",
-          description: "Scale of the broad atmospheric structures.",
-        },
-        {
-          name: "flowStrength",
-          type: "number",
-          default: "1",
-          description: "Strength of domain warping and silk folds.",
-        },
-        {
-          name: "flowDirection",
-          type: "number",
-          default: "-18",
-          description: "Primary flow direction in degrees.",
-        },
-        {
-          name: "animationSpeed",
-          type: "number",
-          default: "1",
-          description: "Fine multiplier for procedural evolution.",
-        },
-        {
-          name: "pointerInteraction",
-          type: "boolean",
-          default: "true",
-          description: "Enables restrained pointer-driven flow bending.",
-        },
-        {
-          name: "pointerStrength",
-          type: "number",
-          default: "0.7",
-          description: "Maximum pointer influence.",
-        },
-        {
-          name: "scrollInteraction",
-          type: "boolean",
-          default: "false",
-          description: "Enables subtle scroll-driven depth movement.",
-        },
-        {
-          name: "parallaxStrength",
-          type: "number",
-          default: "0.5",
-          description: "Strength of scroll parallax.",
-        },
-        {
-          name: "lighting",
-          type: "boolean",
-          default: "true",
-          description: "Enables the broad traveling bloom.",
-        },
-        {
-          name: "lightingIntensity",
-          type: "number",
-          default: "0.8",
-          description: "Brightness of traveling light.",
-        },
-        {
-          name: "lightingRadius",
-          type: "number",
-          default: "1",
-          description: "Diffusion radius of traveling light.",
-        },
-        {
-          name: "lightingSpeed",
-          type: "number",
-          default: "0.8",
-          description: "Independent light movement speed.",
-        },
-        {
-          name: "ambientGlow",
-          type: "boolean",
-          default: "true",
-          description: "Enables the broad central ambient lift.",
-        },
-        {
-          name: "ambientOpacity",
-          type: "number",
-          default: "0.7",
-          description: "Strength of ambient illumination.",
-        },
-        {
-          name: "noise",
-          type: "boolean",
-          default: "true",
-          description: "Enables low-frequency atmospheric haze.",
-        },
-        {
-          name: "noiseOpacity",
-          type: "number",
-          default: "0.16",
-          description: "Strength of atmospheric haze.",
-        },
-        {
-          name: "noiseScale",
-          type: "number",
-          default: "1",
-          description: "Scale of the haze field.",
-        },
-        {
-          name: "vignette",
-          type: "boolean",
-          default: "true",
-          description: "Enables soft edge falloff.",
-        },
-        {
-          name: "vignetteStrength",
-          type: "number",
-          default: "0.55",
-          description: "Strength of edge falloff.",
-        },
-        {
-          name: "borderRadius",
-          type: "CSSProperties['borderRadius']",
           default: "0",
-          description: "Radius applied to the background container.",
+          description: "Rotation of the aurora in degrees, -180 to 180.",
+        },
+        {
+          name: "hover",
+          type: "number",
+          default: "120",
+          description:
+            "Strength of the cursor swirl in percent, 0 to 200. 0 turns it off.",
+        },
+        {
+          name: "reach",
+          type: "number",
+          default: "260",
+          description: "Radius of the cursor swirl in px, 10 to 800.",
+        },
+        {
+          name: "resolution",
+          type: "number",
+          default: "50",
+          description:
+            "Internal render resolution in percent, 25 to 100. Lower is faster and softer.",
+        },
+        {
+          name: "reduceMotion",
+          type: "boolean",
+          default: "true",
+          description:
+            "Freeze the animation and swirl for visitors who prefer reduced motion.",
+        },
+        {
+          name: "pauseOffscreen",
+          type: "boolean",
+          default: "true",
+          description: "Stop rendering while the element is out of view.",
         },
         {
           name: "className",

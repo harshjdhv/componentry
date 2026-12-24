@@ -85,7 +85,9 @@ export async function DocsPageLayout({
         ? importCode.trim()
         : split.importCode
 
-    let usageBody = split.usageCode || usageCode.trim()
+    // An import-only snippet has no body; don't fall back to the snippet
+    // itself, or the import gets printed twice.
+    let usageBody = split.importCode ? split.usageCode : usageCode.trim()
     if (usageBody.startsWith("import ")) {
       usageBody = stripImportFromCode(usageBody)
     }
