@@ -168,24 +168,22 @@ def convert(input_video: Path, output_dir: Path) -> tuple[Path, Path, Path | Non
     mp4 = base.with_suffix(".mp4")
     webp = base.with_suffix(".webp")
 
-    common_video_filters = "scale='min(720,iw)':-2:flags=lanczos,fps=24"
-    max_preview_seconds = "6"
+    # Cap at 1080p without upscaling; keep the full length and source frame rate.
+    scale_filter = "scale=-2:'trunc(min(1080,ih)/2)*2':flags=lanczos"
 
     print("📹 Converting to WebM (VP9)...")
     run_ffmpeg(input_video, webm, [
-        "-t", max_preview_seconds,
-        "-vf", common_video_filters,
+        "-vf", scale_filter,
         "-an", "-c:v", "libvpx-vp9",
         "-row-mt", "1", "-deadline", "good", "-cpu-used", "4",
-        "-crf", "38", "-b:v", "0", "-g", "48",
+        "-crf", "28", "-b:v", "0", "-g", "48",
     ])
 
     print("📹 Converting to MP4 (H.264)...")
     run_ffmpeg(input_video, mp4, [
-        "-t", max_preview_seconds,
-        "-vf", common_video_filters,
+        "-vf", scale_filter,
         "-an", "-c:v", "libx264",
-        "-preset", "veryfast", "-crf", "30",
+        "-preset", "slow", "-crf", "20",
         "-pix_fmt", "yuv420p",
         "-g", "48", "-keyint_min", "48",
         "-movflags", "+faststart",
@@ -195,12 +193,24 @@ def convert(input_video: Path, output_dir: Path) -> tuple[Path, Path, Path | Non
     jpg = base.with_suffix(".jpg")
     try:
         run_ffmpeg(input_video, webp, [
-            "-vf", "scale='min(1280,iw)':-2:flags=lanczos",
+            "-vf", scale_filter,
             "-frames:v", "1", "-q:v", "85",
         ])
     except subprocess.CalledProcessError:
-        print("  ⚠ WebP poster extraction failed, falling back to JPEG.")
-        webp = None
+        # Some ffmpeg builds cannot encode WebP, so go through cwebp instead.
+        png = base.with_suffix(".png")
+        try:
+            run_ffmpeg(input_video, png, ["-vf", scale_filter, "-frames:v", "1"])
+            subprocess.run(
+                ["cwebp", "-quiet", "-q", "85", str(png), "-o", str(webp)],
+                check=True,
+            )
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            print("  ⚠ WebP poster extraction failed, falling back to JPEG.")
+            webp.unlink(missing_ok=True)
+            webp = None
+        finally:
+            png.unlink(missing_ok=True)
 
     poster: Path | None = webp
     if poster is None:
@@ -209,7 +219,7 @@ def convert(input_video: Path, output_dir: Path) -> tuple[Path, Path, Path | Non
                 input_video,
                 jpg,
                 [
-                    "-vf", "scale='min(1280,iw)':-2:flags=lanczos",
+                    "-vf", scale_filter,
                     "-frames:v", "1", "-q:v", "4",
                 ],
             )
