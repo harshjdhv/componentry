@@ -328,6 +328,8 @@ export const components: Record<string, ComponentMetadata> = {
     category: "Components",
     slug: "motion-carousel",
     addedAt: "2026-12-20",
+    previewVideo:
+      "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/component-animations/motioncarousel.webm",
   },
   "spiral-3d-slider": {
     title: "Spiral 3D Slider",
@@ -414,6 +416,8 @@ export const components: Record<string, ComponentMetadata> = {
     category: "Hero Backgrounds",
     slug: "aurora-flow",
     addedAt: "2026-08-02",
+    previewVideo:
+      "https://pub-a50e7f4ea75a4970a1738e50d53b6eb1.r2.dev/preview-videos/hero-backgrounds/auroraflow.webm",
   },
   "closing-plasma": {
     title: "Closing Plasma",
